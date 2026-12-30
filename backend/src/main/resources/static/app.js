@@ -1,41 +1,46 @@
 /**
-- ============================================================================
-- HOKIETUTOR - VT CANVAS AI STUDY SCHEDULER (WEB APPLICATION)
-- Hackathon Project for VT Hacks
-- ============================================================================
-- This standalone web application receives scraped data from the HokieTutor
-- Chrome extension, asks for individual course academic goals and weekly availability,
-- and generates an intelligent, personalized multi-course study schedule.
- *
-- Detailed comments are provided on each line and block explaining functionality.
-- ============================================================================
+ * ============================================================================
+ * HOKIETUTOR - VT CANVAS AI STUDY SCHEDULER (WEB APPLICATION)
+ * Hackathon Project for VT Hacks
+ * ============================================================================
  */
 
-// Strict mode ensures cleaner code and prevents silent errors
 'use strict';
 
-// ============================================================================
-// 0. BACKEND CONNECTION
-// ============================================================================
-
-/**
-- Base URL of the HokieTutor Spring Boot backend (see /backend in this repo).
-- Run it locally with `./mvnw spring-boot:run` from the backend folder.
- */
 const API_BASE_URL = "http://localhost:8080";
 
-// ============================================================================
-// 1. DATA STRUCTURES & DEFAULT STATE (FALL 2026)
-// ============================================================================
+const DAYS_OF_WEEK = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday"
+];
 
-/**
-- Days of the week used across the calendar grid and session grouping
- */
-const DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const BUSY_DAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/**
-- Standard daily hour slots (8 AM to 10 PM) for the availability table
- */
+const SHORT_TO_LONG_DAY = {
+  Mon: "Monday",
+  Tue: "Tuesday",
+  Wed: "Wednesday",
+  Thu: "Thursday",
+  Fri: "Friday",
+  Sat: "Saturday",
+  Sun: "Sunday"
+};
+
+const LONG_TO_SHORT_DAY = {
+  Monday: "Mon",
+  Tuesday: "Tue",
+  Wednesday: "Wed",
+  Thursday: "Thu",
+  Friday: "Fri",
+  Saturday: "Sat",
+  Sunday: "Sun"
+};
+
 const TIME_SLOTS = [
   { hour: 8, label: "8:00 AM" },
   { hour: 9, label: "9:00 AM" },
@@ -53,14 +58,6 @@ const TIME_SLOTS = [
   { hour: 21, label: "9:00 PM" }
 ];
 
-/**
-- Initial Fall 2026 course data reflecting the student's active Canvas courses:
-- - MATH 1226 (Juste CRN 87487) - Calculus II (Fall 2026)
-- - PSYC 1004 - Introductory Psychology (Fall 2026)
-- - ENGE 1215 - Foundations of Green Engineering (Fall 2026)
-- - CS 2114 - Software Design & Data Structures (Fall 2026)
-- Note: Past-year courses like PHYS 2306 are filtered out automatically.
- */
 const DEFAULT_COURSES = [
   {
     id: "course_1226",
@@ -73,7 +70,7 @@ const DEFAULT_COURSES = [
     confidence: "low",
     weeklyHours: 4,
     enabled: true,
-    color: "#861F41", // VT Maroon
+    color: "#861F41",
     focusTopics: "Integration by Parts, Power Series & Taylor Polynomials, Parametric Equations",
     nextExam: { name: "Midterm 1: Integration & Series", daysAway: 4, date: "2026-09-23" }
   },
@@ -88,7 +85,7 @@ const DEFAULT_COURSES = [
     confidence: "high",
     weeklyHours: 2,
     enabled: true,
-    color: "#7c3aed", // Royal Purple
+    color: "#7c3aed",
     focusTopics: "Cognitive Development, Memory Consolidation, Behavioral Conditioning",
     nextExam: { name: "Unit 2 Exam: Brain & Cognition", daysAway: 12, date: "2026-10-01" }
   },
@@ -103,7 +100,7 @@ const DEFAULT_COURSES = [
     confidence: "medium",
     weeklyHours: 3,
     enabled: true,
-    color: "#059669", // Emerald Green
+    color: "#059669",
     focusTopics: "Life Cycle Assessment (LCA), Carbon Metrics, Sustainable Materials",
     nextExam: { name: "Design Milestone 1", daysAway: 8, date: "2026-09-27" }
   },
@@ -118,36 +115,24 @@ const DEFAULT_COURSES = [
     confidence: "medium",
     weeklyHours: 4,
     enabled: true,
-    color: "#E87722", // VT Orange
+    color: "#E87722",
     focusTopics: "Binary Search Trees, Recursion, Memory Allocation",
     nextExam: { name: "Project 2: Linked Deque", daysAway: 6, date: "2026-09-25" }
   }
 ];
 
-/**
-- Global application state
- */
 let appState = {
-  // Current active wizard step (1: Goals, 2: Availability, 3: Schedule)
   currentStep: 1,
-
-  // Term information
   activeTerm: "2026 Fall",
-
-  // List of active student courses with their individual goals
+  vtEmail: "",
   courses: JSON.parse(JSON.stringify(DEFAULT_COURSES)),
-
-  // General studying habits & format (UI 섹션 삭제됨 - 기본값 유지)
   studyHabits: {
-    studySpeed: "balanced",       // thorough | balanced | fast
-    sessionLength: 45,            // minutes per session (30, 45, 60, 90)
-    tutoringStyle: "practice"     // practice | theory | flashcards | past-exams
+    studySpeed: "balanced",
+    sessionLength: 45,
+    tutoringStyle: "practice"
   },
-
-  // Weekly availability matrix (key format: "Monday-9": true if busy, false if free)
   busySlots: {},
-
-  // Generated personalized study sessions list
+  busyBlocks: [],
   studySessions: []
 };
 
@@ -155,9 +140,6 @@ let appState = {
 // 2. LOCAL STORAGE PERSISTENCE HELPER
 // ============================================================================
 
-/**
-- Saves current application state to browser localStorage.
- */
 function saveStateToStorage() {
   try {
     localStorage.setItem("hokieTutorAppState", JSON.stringify(appState));
@@ -166,19 +148,28 @@ function saveStateToStorage() {
   }
 }
 
-/**
-- Loads previous state from browser localStorage if available.
- */
 function loadStateFromStorage() {
   try {
     const raw = localStorage.getItem("hokieTutorAppState");
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Merge saved properties into current state
       appState = Object.assign(appState, parsed);
     }
   } catch (err) {
     console.warn("Could not load from localStorage:", err);
+  }
+
+  if (!appState.busySlots || typeof appState.busySlots !== "object") {
+    appState.busySlots = {};
+  }
+  if (!Array.isArray(appState.busyBlocks)) {
+    appState.busyBlocks = [];
+  }
+  if (!Array.isArray(appState.studySessions)) {
+    appState.studySessions = [];
+  }
+  if (!Array.isArray(appState.courses)) {
+    appState.courses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
   }
 }
 
@@ -186,33 +177,19 @@ function loadStateFromStorage() {
 // 3. INITIALIZATION
 // ============================================================================
 
-/**
-- Runs once DOM is loaded: restores state, builds UI components, and attaches events.
- */
 document.addEventListener("DOMContentLoaded", () => {
-  // 1. Load state from localStorage
   loadStateFromStorage();
-
-  // 2. Render Page 1 Course Goals Cards Deck
   renderCourseCardsDeck();
-
-  // 3. Update summary metrics (total hours, active courses count)
   updateGoalsSummaryMetrics();
+  renderBusyBlocksList();
+  hydrateStudyHabits();
 
-  // 4. Build interactive 7-day availability grid for Page 2
-  buildAvailabilityGrid();
-
-  // 5. Populate general study habits (UI 섹션 삭제로 비활성화)
-  // hydrateStudyHabits();
-
-  // 6. Setup all button click and change events
   setupNavigationEvents();
   setupPage1Events();
   setupPage2Events();
   setupPage3Events();
   setupModalEvents();
 
-  // 7. Navigate to active step (default: Step 1)
   goToStep(appState.currentStep || 1);
 });
 
@@ -220,33 +197,22 @@ document.addEventListener("DOMContentLoaded", () => {
 // 4. WIZARD STEP NAVIGATION
 // ============================================================================
 
-/**
-- Switches the active page view and updates wizard step buttons.
-- @param {number} stepNumber - Step to show (1, 2, or 3)
- */
 function goToStep(stepNumber) {
   if (stepNumber < 1 || stepNumber > 3) return;
 
   appState.currentStep = stepNumber;
   saveStateToStorage();
 
-  // Update navigation button active state
   for (let i = 1; i <= 3; i++) {
     const stepBtn = document.getElementById(`step-nav-${i}`);
     const pageView = document.getElementById(`page-${i}`);
 
-    if (stepBtn) {
-      stepBtn.classList.toggle("active", i === stepNumber);
-    }
-    if (pageView) {
-      pageView.classList.toggle("active", i === stepNumber);
-    }
+    if (stepBtn) stepBtn.classList.toggle("active", i === stepNumber);
+    if (pageView) pageView.classList.toggle("active", i === stepNumber);
   }
 
-  // Scroll to top of app container smoothly
   window.scrollTo({ top: 0, behavior: "smooth" });
 
-  // If entering Page 3, ensure sessions are generated and rendered
   if (stepNumber === 3) {
     if (!appState.studySessions || appState.studySessions.length === 0) {
       generateMultiCourseSchedule();
@@ -255,37 +221,28 @@ function goToStep(stepNumber) {
   }
 }
 
-/**
-- Attaches navigation event listeners to wizard step buttons.
- */
 function setupNavigationEvents() {
-  // Header step buttons
-  document.getElementById("step-nav-1").addEventListener("click", () => goToStep(1));
-  document.getElementById("step-nav-2").addEventListener("click", () => goToStep(2));
-  document.getElementById("step-nav-3").addEventListener("click", () => goToStep(3));
+  document.getElementById("step-nav-1")?.addEventListener("click", () => goToStep(1));
+  document.getElementById("step-nav-2")?.addEventListener("click", () => goToStep(2));
+  document.getElementById("step-nav-3")?.addEventListener("click", () => goToStep(3));
 
-  // Step 1 -> Step 2 button
-  document.getElementById("btn-next-to-2").addEventListener("click", () => {
+  document.getElementById("btn-next-to-2")?.addEventListener("click", () => {
     saveHabitsFromForm();
     goToStep(2);
   });
 
-  // Step 2 -> Step 1 button
-  document.getElementById("btn-back-to-1").addEventListener("click", () => goToStep(1));
+  document.getElementById("btn-back-to-1")?.addEventListener("click", () => goToStep(1));
 
-  // Step 2 -> Step 3 button (Generate schedule)
-  document.getElementById("btn-next-to-3").addEventListener("click", () => {
+  document.getElementById("btn-next-to-3")?.addEventListener("click", () => {
     generateMultiCourseSchedule();
     goToStep(3);
   });
 
-  // Step 3 -> Step 2 button
-  document.getElementById("btn-back-to-2").addEventListener("click", () => goToStep(2));
+  document.getElementById("btn-back-to-2")?.addEventListener("click", () => goToStep(2));
 
-  // Step 3 'Done' button
-  document.getElementById("btn-finish-done").addEventListener("click", () => {
+  document.getElementById("btn-finish-done")?.addEventListener("click", () => {
     saveStateToStorage();
-    showToast("🎉 HokieTutor schedule saved successfully!");
+    showToast("HokieTutor schedule saved successfully!");
   });
 }
 
@@ -293,11 +250,9 @@ function setupNavigationEvents() {
 // 5. PAGE 1: MULTI-COURSE GOALS DECK LOGIC
 // ============================================================================
 
-/**
-- Renders individual course goal cards dynamically into the DOM.
- */
 function renderCourseCardsDeck() {
   const container = document.getElementById("course-cards-deck");
+  if (!container) return;
   container.innerHTML = "";
 
   if (appState.courses.length === 0) {
@@ -311,38 +266,34 @@ function renderCourseCardsDeck() {
 
   appState.courses.forEach(course => {
     const card = document.createElement("div");
-    card.className = `course-card ${course.enabled ? '' : 'disabled'}`;
+    card.className = `course-card ${course.enabled ? "" : "disabled"}`;
     card.dataset.courseId = course.id;
 
-    // Split focus topics into pills
     const topicsArr = course.focusTopics
       ? course.focusTopics.split(",").map(t => t.trim()).filter(Boolean)
       : [];
-    const topicsPillsHtml = topicsArr.map(t => `<span class="topic-pill">${escapeHtml(t)}</span>`).join("");
+    const topicsPillsHtml = topicsArr
+      .map(t => `<span class="topic-pill">${escapeHtml(t)}</span>`)
+      .join("");
 
-    // Title suffix: skip the course name if we don't have one yet (Canvas-imported courses
-    // only carry a numeric course_id until we can resolve a real name)
     const titleSuffix = course.name
-      ? ` — ${escapeHtml(course.name)} (${course.term || 'Fall 2026'})`
-      : ` (${course.term || 'Fall 2026'})`;
+      ? ` — ${escapeHtml(course.name)} (${escapeHtml(course.term || "Fall 2026")})`
+      : ` (${escapeHtml(course.term || "Fall 2026")})`;
 
-    // Grade badge: show the real grade if we have one, otherwise how many
-    // assignments were synced from Canvas, otherwise a neutral placeholder
     const assignmentCount = course.assignments ? course.assignments.length : 0;
     let gradeBadgeHtml;
     if (course.currentGrade !== null && course.currentGrade !== undefined) {
-      gradeBadgeHtml = `<span class="badge-current-grade">Current: ${course.currentGrade}% (${course.letterGrade || 'B'})</span>`;
+      gradeBadgeHtml = `<span class="badge-current-grade">Current: ${course.currentGrade}% (${course.letterGrade || "B"})</span>`;
     } else if (assignmentCount > 0) {
-      gradeBadgeHtml = `<span class="badge-current-grade">${assignmentCount} assignment${assignmentCount === 1 ? '' : 's'} synced</span>`;
+      gradeBadgeHtml = `<span class="badge-current-grade">${assignmentCount} assignment${assignmentCount === 1 ? "" : "s"} synced</span>`;
     } else {
       gradeBadgeHtml = `<span class="badge-current-grade">No grade data yet</span>`;
     }
 
     card.innerHTML = `
-      <!-- Top Row: Checkbox, Course Title/CRN, Grade Badge, Delete Button -->
       <div class="course-card-top">
         <div class="course-card-title-group">
-          <input type="checkbox" class="course-enable-checkbox" title="Include in study schedule" ${course.enabled ? 'checked' : ''} />
+          <input type="checkbox" class="course-enable-checkbox" title="Include in study schedule" ${course.enabled ? "checked" : ""} />
           <div>
             <span class="course-code-badge">${escapeHtml(course.code)}</span>
             <span class="course-title-text">${titleSuffix}</span>
@@ -355,7 +306,6 @@ function renderCourseCardsDeck() {
         </div>
       </div>
 
-      <!-- Settings Grid: Focus Topics만 유지 -->
       <div class="course-settings-grid">
         <div class="form-group">
           <label class="form-label">Focus Topics:</label>
@@ -366,18 +316,14 @@ function renderCourseCardsDeck() {
       </div>
     `;
 
-    // 1. Enable / Disable checkbox listener
-    const enableCheckbox = card.querySelector(".course-enable-checkbox");
-    enableCheckbox.addEventListener("change", (e) => {
+    card.querySelector(".course-enable-checkbox")?.addEventListener("change", e => {
       course.enabled = e.target.checked;
       card.classList.toggle("disabled", !course.enabled);
       updateGoalsSummaryMetrics();
       saveStateToStorage();
     });
 
-    // 2. Delete course listener
-    const btnDelete = card.querySelector(".btn-delete-course");
-    btnDelete.addEventListener("click", () => {
+    card.querySelector(".btn-delete-course")?.addEventListener("click", () => {
       deleteCourse(course.id);
     });
 
@@ -385,27 +331,21 @@ function renderCourseCardsDeck() {
   });
 }
 
-/**
-- Recalculates and updates top aggregated metrics: total weekly hours, active courses count.
- */
 function updateGoalsSummaryMetrics() {
   const activeCourses = appState.courses.filter(c => c.enabled);
   const totalHours = activeCourses.reduce((sum, c) => sum + (c.weeklyHours || 0), 0);
 
-  document.getElementById("metric-active-courses").textContent = activeCourses.length;
-  document.getElementById("metric-total-hours").textContent = `${totalHours} hrs`;
+  const countEl = document.getElementById("metric-active-courses");
+  const hoursEl = document.getElementById("metric-total-hours");
+  if (countEl) countEl.textContent = activeCourses.length;
+  if (hoursEl) hoursEl.textContent = `${totalHours} hrs`;
 
-  // Update sync banner text
   const syncBannerDetails = document.getElementById("sync-banner-details");
   if (syncBannerDetails) {
     syncBannerDetails.textContent = `${activeCourses.length} Active Courses included in study plan for ${appState.activeTerm}.`;
   }
 }
 
-/**
-- Removes a course from the active term list.
-- @param {string} courseId - ID of course to remove
- */
 function deleteCourse(courseId) {
   appState.courses = appState.courses.filter(c => c.id !== courseId);
   renderCourseCardsDeck();
@@ -414,285 +354,361 @@ function deleteCourse(courseId) {
   showToast("Course removed from active term.");
 }
 
-/**
-- Hydrates general study habits (UI 섹션 삭제됨 - DOM 참조 안 함)
- */
 function hydrateStudyHabits() {
-  // HTML에서 2. Study Habits & Learning Speed 섹션이 삭제되었으므로 비워둠
+  // Section removed in HTML
 }
 
-/**
-- Reads general habits from Page 1 inputs and saves to state.
-- (UI 섹션 삭제됨 - 기본값으로 고정 저장)
- */
 function saveHabitsFromForm() {
   appState.studyHabits.studySpeed = "balanced";
   appState.studyHabits.sessionLength = 45;
   appState.studyHabits.tutoringStyle = "practice";
-
   saveStateToStorage();
 }
 
-/**
-- Attaches event listeners on Page 1.
- */
 function setupPage1Events() {
-  // Save Draft button
-  document.getElementById("btn-save-draft-1").addEventListener("click", () => {
+  document.getElementById("btn-save-draft-1")?.addEventListener("click", () => {
     saveHabitsFromForm();
-    showToast("✓ Course goals saved!");
+    showToast("Course goals saved!");
   });
 
-  // Open Add Course Modal
-  document.getElementById("btn-open-add-course-modal").addEventListener("click", () => {
-    document.getElementById("course-modal").classList.remove("hidden");
+  document.getElementById("btn-open-add-course-modal")?.addEventListener("click", () => {
+    document.getElementById("course-modal")?.classList.remove("hidden");
   });
 
-  // Header: Simulate Live Sync from Extension
-  document.getElementById("btn-sync-extension").addEventListener("click", () => {
+  document.getElementById("btn-sync-extension")?.addEventListener("click", () => {
     simulateLiveSyncFromExtension();
   });
 
-  // Header: Open Import Extension JSON modal
-  document.getElementById("btn-import-canvas-json").addEventListener("click", () => {
-    document.getElementById("json-vt-email").value = appState.vtEmail || "";
-    document.getElementById("import-json-modal").classList.remove("hidden");
+  document.getElementById("btn-import-canvas-json")?.addEventListener("click", () => {
+    const emailInput = document.getElementById("json-vt-email");
+    if (emailInput) emailInput.value = appState.vtEmail || "";
+    document.getElementById("import-json-modal")?.classList.remove("hidden");
   });
 }
 
 // ============================================================================
-// 6. PAGE 2: SCHEDULE & AVAILABILITY GRID LOGIC
+// 6. PAGE 2: GOOGLE-CALENDAR STYLE 24-HOUR TIMELINE & DIRECT BUSY BLOCKS
 // ============================================================================
 
-/**
-- Dynamically builds 7-day x 14-hour table rows in DOM.
- */
-function buildAvailabilityGrid() {
-  const tbody = document.getElementById("availability-tbody");
-  tbody.innerHTML = "";
+const CALENDAR_HOUR_PX = 44; // 1시간당 높이 (px)
 
-  TIME_SLOTS.forEach(slot => {
-    const tr = document.createElement("tr");
+function parseTimeToMinutes(hhmm) {
+  if (!hhmm) return null;
+  const trimmed = hhmm.trim();
+  if (trimmed === "24:00") return 1440;
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(trimmed);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
 
-    // Time label cell (e.g. "9:00 AM")
-    const thTime = document.createElement("th");
-    thTime.className = "time-label-cell";
-    thTime.scope = "row";
-    thTime.textContent = slot.label;
-    tr.appendChild(thTime);
+function formatMinutesTo24h(mins) {
+  if (mins === 1440) return "24:00";
+  const h = String(Math.floor(mins / 60)).padStart(2, "0");
+  const mm = String(mins % 60).padStart(2, "0");
+  return `${h}:${mm}`;
+}
 
-    // Create 7 day cells
-    DAYS_OF_WEEK.forEach(day => {
-      const td = document.createElement("td");
-      td.className = "time-slot-cell";
-      td.dataset.day = day;
-      td.dataset.hour = slot.hour;
+function normalizeDayToShort(day) {
+  if (SHORT_TO_LONG_DAY[day]) return day;
+  if (LONG_TO_SHORT_DAY[day]) return LONG_TO_SHORT_DAY[day];
+  return null;
+}
 
-      const slotKey = `${day}-${slot.hour}`;
-      if (appState.busySlots[slotKey]) {
-        td.classList.add("busy");
-      }
+function mergeIntervals(intervals) {
+  const sorted = intervals
+    .filter(([s, e]) => Number.isFinite(s) && Number.isFinite(e) && e > s)
+    .sort((a, b) => a[0] - b[0]);
 
-      tr.appendChild(td);
+  const merged = [];
+  for (const [s, e] of sorted) {
+    if (!merged.length || s > merged[merged.length - 1][1]) {
+      merged.push([s, e]);
+    } else {
+      merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], e);
+    }
+  }
+  return merged;
+}
+
+function getMergedBusyIntervalsByDay() {
+  const result = {};
+
+  DAYS_OF_WEEK.forEach(longDay => {
+    const shortDay = LONG_TO_SHORT_DAY[longDay];
+    const intervals = [];
+
+    (appState.busyBlocks || []).forEach(block => {
+      if (normalizeDayToShort(block.day) !== shortDay) return;
+      const s = parseTimeToMinutes(block.start);
+      const eBase = parseTimeToMinutes(block.end);
+      if (s === null || eBase === null || eBase <= s) return;
+      const buffer = Math.max(0, Math.min(60, Number(block.bufferMin) || 0));
+      intervals.push([s, Math.min(1440, eBase + buffer)]);
     });
 
-    tbody.appendChild(tr);
+    TIME_SLOTS.forEach(slot => {
+      if (appState.busySlots && appState.busySlots[`${longDay}-${slot.hour}`]) {
+        intervals.push([slot.hour * 60, (slot.hour + 1) * 60]);
+      }
+    });
+
+    result[longDay] = mergeIntervals(intervals);
   });
 
+  return result;
+}
+
+function updateAvailableHoursCount() {
+  const mergedByDay = getMergedBusyIntervalsByDay();
+  let totalBusyMinutes = 0;
+
+  DAYS_OF_WEEK.forEach(day => {
+    const intervals = mergedByDay[day] || [];
+    totalBusyMinutes += intervals.reduce((sum, [s, e]) => sum + (e - s), 0);
+  });
+
+  const freeHours = Math.max(0, (DAYS_OF_WEEK.length * 1440 - totalBusyMinutes) / 60);
+  const label = document.getElementById("total-free-hours-label");
+  if (label) {
+    label.textContent = `${freeHours.toFixed(1)} hrs/wk`;
+  }
+}
+
+function buildCalendarGridLines() {
+  const timeAxis = document.getElementById("gcal-time-axis");
+  const columns = document.querySelectorAll(".gcal-day-col");
+  if (!timeAxis || columns.length === 0) return;
+
+  const totalHeight = CALENDAR_HOUR_PX * 24;
+  timeAxis.style.height = `${totalHeight}px`;
+  timeAxis.innerHTML = "";
+
+  // 시간 라벨을 칸 중앙이 아닌 '가로 선 위(top)'에 맞춤
+  for (let h = 0; h <= 24; h++) {
+    const lbl = document.createElement("div");
+    lbl.className = "gcal-time-label";
+    if (h === 0) lbl.classList.add("is-first");
+    if (h === 24) lbl.classList.add("is-last");
+    lbl.style.top = `${h * CALENDAR_HOUR_PX}px`;
+    lbl.textContent = `${String(h).padStart(2, "0")}:00`;
+    timeAxis.appendChild(lbl);
+  }
+
+  columns.forEach(col => {
+    col.style.height = `${totalHeight}px`;
+    // 기존 블록만 빼고 눈금선 초기화
+    col.querySelectorAll(".gcal-hour-line").forEach(el => el.remove());
+    for (let h = 0; h <= 24; h++) {
+      const line = document.createElement("div");
+      line.className = "gcal-hour-line";
+      line.style.top = `${h * CALENDAR_HOUR_PX}px`;
+      col.appendChild(line);
+    }
+  });
+}
+
+function renderCalendarEvents() {
+  const columns = document.querySelectorAll(".gcal-day-col");
+  if (columns.length === 0) return;
+
+  buildCalendarGridLines();
+
+  // 기존 이벤트/버퍼 블록 초기화
+  columns.forEach(col => {
+    col.querySelectorAll(".gcal-event, .gcal-buffer").forEach(el => el.remove());
+  });
+
+  const pxPerMin = CALENDAR_HOUR_PX / 60;
+
+  (appState.busyBlocks || []).forEach(block => {
+    const shortDay = normalizeDayToShort(block.day);
+    const col = document.querySelector(`.gcal-day-col[data-day="${shortDay}"]`);
+    if (!col) return;
+
+    const s = parseTimeToMinutes(block.start);
+    const e = parseTimeToMinutes(block.end);
+    if (s === null || e === null || e <= s) return;
+
+    const topPx = s * pxPerMin;
+    const heightPx = Math.max(16, (e - s) * pxPerMin);
+
+    const ev = document.createElement("div");
+    ev.className = `gcal-event cat-${String(block.category || "class").toLowerCase()}`;
+    ev.style.top = `${topPx}px`;
+    ev.style.height = `${heightPx}px`;
+    ev.title = `${block.reason} (${block.start}\~${block.end}) — Click to delete`;
+    ev.innerHTML = `
+      <span class="gcal-event-title">${escapeHtml(block.reason || block.category)}</span>
+      ${heightPx >= 28 ? `<span class="gcal-event-time">${escapeHtml(block.start)}\~${escapeHtml(block.end)}</span>` : ""}
+    `;
+    ev.addEventListener("click", () => {
+      appState.busyBlocks = (appState.busyBlocks || []).filter(b => b.id !== block.id);
+      saveStateToStorage();
+      renderBusyBlocksList();
+      showToast("Removed block from calendar.");
+    });
+    col.appendChild(ev);
+
+    // 버퍼 시간 꼬리 표시
+    const bufferMin = Math.max(0, Math.min(60, Number(block.bufferMin) || 0));
+    if (bufferMin > 0 && e < 1440) {
+      const bufEnd = Math.min(1440, e + bufferMin);
+      const bufEl = document.createElement("div");
+      bufEl.className = "gcal-buffer";
+      bufEl.style.top = `${e * pxPerMin}px`;
+      bufEl.style.height = `${Math.max(4, (bufEnd - e) * pxPerMin)}px`;
+      bufEl.title = `Buffer: +${bufferMin} min`;
+      col.appendChild(bufEl);
+    }
+  });
+}
+
+function renderBusyBlocksList() {
+  const container = document.getElementById("busy-blocks-list");
+  if (!container) return;
+
+  const filterDay = document.getElementById("busy-filter-day")?.value || "ALL";
+  const blocks = (appState.busyBlocks || [])
+    .filter(b => {
+      const shortDay = normalizeDayToShort(b.day);
+      return filterDay === "ALL" || shortDay === filterDay;
+    })
+    .sort((a, b) => {
+      const da = BUSY_DAYS_SHORT.indexOf(normalizeDayToShort(a.day));
+      const db = BUSY_DAYS_SHORT.indexOf(normalizeDayToShort(b.day));
+      return da - db || String(a.start).localeCompare(String(b.start));
+    });
+
+  if (blocks.length === 0) {
+    container.innerHTML = `<p class="text-muted" style="font-size:12px;">No blocks yet. Add a busy time above to see it on the calendar.</p>`;
+  } else {
+    container.innerHTML = blocks
+      .map(b => {
+        const shortDay = normalizeDayToShort(b.day) || b.day;
+        const buf = b.bufferMin ? ` +${Number(b.bufferMin)}m` : "";
+        return `
+          <div class="busy-block-item" data-id="${escapeHtml(b.id)}">
+            <div>
+              <strong>${escapeHtml(shortDay)}</strong> ${escapeHtml(b.start)}\~${escapeHtml(b.end)}${escapeHtml(buf)}
+              <span class="badge-current-grade">${escapeHtml(b.category || "Busy")}</span>
+              <div class="session-meta-note">${escapeHtml(b.reason || "")}</div>
+            </div>
+            <button type="button" class="btn-icon-subtle" data-remove-block-id="${escapeHtml(b.id)}" title="Delete">✕</button>
+          </div>
+        `;
+      })
+      .join("");
+
+    container.querySelectorAll("[data-remove-block-id]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-remove-block-id");
+        appState.busyBlocks = (appState.busyBlocks || []).filter(b => b.id !== id);
+        saveStateToStorage();
+        renderBusyBlocksList();
+      });
+    });
+  }
+
+  renderCalendarEvents();
   updateAvailableHoursCount();
 }
 
-/**
-- Sets up mouse drag and click toggling for availability grid.
- */
 function setupPage2Events() {
-  const table = document.getElementById("availability-table");
-  let isMouseDown = false;
-  let targetState = null;
+  const form = document.getElementById("busy-block-form");
+  const errEl = document.getElementById("busy-form-error");
 
-  table.addEventListener("mousedown", (e) => {
-    const cell = e.target.closest(".time-slot-cell");
-    if (!cell) return;
+  // 최초 로드 시 오전 7시 근처로 스크롤
+  const scroller = document.getElementById("gcal-scroll-container");
+  if (scroller) {
+    setTimeout(() => {
+      scroller.scrollTop = 7 * CALENDAR_HOUR_PX;
+    }, 50);
+  }
 
-    isMouseDown = true;
-    const isBusy = cell.classList.contains("busy");
-    targetState = !isBusy;
-    toggleCellState(cell, targetState);
-  });
+  form?.addEventListener("submit", e => {
+    e.preventDefault();
+    if (errEl) errEl.textContent = "";
 
-  table.addEventListener("mouseover", (e) => {
-    if (!isMouseDown) return;
-    const cell = e.target.closest(".time-slot-cell");
-    if (cell && targetState !== null) {
-      toggleCellState(cell, targetState);
+    const days = Array.from(document.querySelectorAll("#busy-days-group input:checked"))
+      .map(el => normalizeDayToShort(el.value))
+      .filter(Boolean);
+
+    const startMin = parseTimeToMinutes(document.getElementById("busy-start-time")?.value);
+    const endMin = parseTimeToMinutes(document.getElementById("busy-end-time")?.value);
+    const category = document.getElementById("busy-category")?.value || "Class";
+    const bufferMin = Math.max(0, Math.min(60, parseInt(document.getElementById("busy-buffer-min")?.value, 10) || 0));
+    const reason = (document.getElementById("busy-reason")?.value || "").trim();
+
+    if (days.length === 0) {
+      if (errEl) errEl.textContent = "Select at least one day.";
+      return;
     }
-  });
-
-  window.addEventListener("mouseup", () => {
-    if (isMouseDown) {
-      isMouseDown = false;
-      targetState = null;
-      saveStateToStorage();
-      updateAvailableHoursCount();
+    if (startMin === null || endMin === null || endMin <= startMin) {
+      if (errEl) errEl.textContent = "End time must be after start time (00:00\~24:00).";
+      return;
     }
-  });
+    if (!reason) {
+      if (errEl) errEl.textContent = "Enter a reason for this block.";
+      return;
+    }
 
-  // Preset: Weekdays 9 AM - 5 PM Busy
-  document.getElementById("btn-preset-weekday-busy").addEventListener("click", () => {
-    const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-    weekdays.forEach(day => {
-      for (let h = 9; h < 17; h++) {
-        appState.busySlots[`${day}-${h}`] = true;
-      }
+    const startStr = formatMinutesTo24h(startMin);
+    const endStr = formatMinutesTo24h(endMin);
+
+    days.forEach(day => {
+      appState.busyBlocks.push({
+        id: `blk_${day}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        day,
+        start: startStr,
+        end: endStr,
+        category,
+        bufferMin,
+        reason
+      });
     });
-    applyBusySlotsToGrid();
+
+    saveStateToStorage();
+    renderBusyBlocksList();
+    const reasonInput = document.getElementById("busy-reason");
+    if (reasonInput) reasonInput.value = "";
+    showToast("Busy block added to calendar.");
+  });
+
+  document.getElementById("busy-filter-day")?.addEventListener("change", renderBusyBlocksList);
+
+  document.getElementById("btn-preset-weekday-busy")?.addEventListener("click", () => {
+    ["Mon", "Tue", "Wed", "Thu", "Fri"].forEach(day => {
+      appState.busyBlocks.push({
+        id: `preset_95_${day}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        day,
+        start: "09:00",
+        end: "17:00",
+        category: "Work",
+        bufferMin: 0,
+        reason: "Weekdays 9-5"
+      });
+    });
+    saveStateToStorage();
+    renderBusyBlocksList();
     showToast("Marked Weekdays 9-5 as Busy!");
   });
 
-  // Preset: Evenings Free (5 PM to 10 PM)
-  document.getElementById("btn-preset-evenings-free").addEventListener("click", () => {
-    DAYS_OF_WEEK.forEach(day => {
-      for (let h = 17; h <= 21; h++) {
-        delete appState.busySlots[`${day}-${h}`];
-      }
+  document.getElementById("btn-preset-evenings-free")?.addEventListener("click", () => {
+    appState.busyBlocks = (appState.busyBlocks || []).filter(b => {
+      const s = parseTimeToMinutes(b.start);
+      return s === null || s < 1020;
     });
-    applyBusySlotsToGrid();
-    showToast("Marked Evenings as Free for studying!");
+    saveStateToStorage();
+    renderBusyBlocksList();
+    showToast("Evenings cleared for studying!");
   });
 
-  // Preset: Clear All
-  document.getElementById("btn-preset-clear").addEventListener("click", () => {
+  document.getElementById("btn-preset-clear")?.addEventListener("click", () => {
+    appState.busyBlocks = [];
     appState.busySlots = {};
-    applyBusySlotsToGrid();
-    showToast("Cleared availability grid!");
-  });
-
-  // Timetable upload handling
-  setupFileUploadEvents();
-}
-
-/**
-- Toggles a single grid cell state.
- */
-function toggleCellState(cell, makeBusy) {
-  const day = cell.dataset.day;
-  const hour = cell.dataset.hour;
-  const slotKey = `${day}-${hour}`;
-
-  if (makeBusy) {
-    cell.classList.add("busy");
-    appState.busySlots[slotKey] = true;
-  } else {
-    cell.classList.remove("busy");
-    delete appState.busySlots[slotKey];
-  }
-}
-
-/**
-- Syncs DOM cells to `appState.busySlots`.
- */
-function applyBusySlotsToGrid() {
-  const cells = document.querySelectorAll(".time-slot-cell");
-  cells.forEach(cell => {
-    const day = cell.dataset.day;
-    const hour = cell.dataset.hour;
-    const slotKey = `${day}-${hour}`;
-
-    if (appState.busySlots[slotKey]) {
-      cell.classList.add("busy");
-    } else {
-      cell.classList.remove("busy");
-    }
-  });
-
-  updateAvailableHoursCount();
-  saveStateToStorage();
-}
-
-/**
-- Calculates and updates available study hours.
- */
-function updateAvailableHoursCount() {
-  const totalSlots = DAYS_OF_WEEK.length * TIME_SLOTS.length; // 7 * 14 = 98 slots
-  const busyCount = Object.keys(appState.busySlots).length;
-  const freeSlots = Math.max(0, totalSlots - busyCount);
-
-  const label = document.getElementById("total-free-hours-label");
-  if (label) {
-    label.textContent = `${freeSlots} hrs/week`;
-  }
-}
-
-/**
-- File upload / Screenshot dropzone logic with OCR simulation.
- */
-function setupFileUploadEvents() {
-  const dropzone = document.getElementById("schedule-dropzone");
-  const fileInput = document.getElementById("schedule-file-input");
-  const btnBrowse = document.getElementById("btn-browse-file");
-  const previewContainer = document.getElementById("upload-preview-container");
-  const previewImg = document.getElementById("upload-preview-img");
-  const previewName = document.getElementById("upload-file-name");
-  const btnRemoveFile = document.getElementById("btn-remove-file");
-
-  btnBrowse.addEventListener("click", (e) => {
-    e.stopPropagation();
-    fileInput.click();
-  });
-
-  dropzone.addEventListener("click", () => fileInput.click());
-
-  dropzone.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropzone.classList.add("dragover");
-  });
-
-  dropzone.addEventListener("dragleave", () => {
-    dropzone.classList.remove("dragover");
-  });
-
-  dropzone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropzone.classList.remove("dragover");
-    if (e.dataTransfer.files.length > 0) {
-      handleUploadedFile(e.dataTransfer.files[0]);
-    }
-  });
-
-  fileInput.addEventListener("change", () => {
-    if (fileInput.files.length > 0) {
-      handleUploadedFile(fileInput.files[0]);
-    }
-  });
-
-  function handleUploadedFile(file) {
-    previewName.textContent = file.name;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      previewImg.src = evt.target.result;
-      previewContainer.classList.remove("hidden");
-
-      // Simulate OCR: Mark MWF 10-11 and TR 12-2 as class blocks
-      ["Monday", "Wednesday", "Friday"].forEach(day => {
-        appState.busySlots[`${day}-10`] = true;
-      });
-      ["Tuesday", "Thursday"].forEach(day => {
-        appState.busySlots[`${day}-12`] = true;
-        appState.busySlots[`${day}-13`] = true;
-      });
-
-      applyBusySlotsToGrid();
-      showToast("✓ Schedule scanned! Imported class hours into calendar.");
-    };
-    reader.readAsDataURL(file);
-  }
-
-  btnRemoveFile.addEventListener("click", (e) => {
-    e.stopPropagation();
-    fileInput.value = "";
-    previewImg.src = "";
-    previewContainer.classList.add("hidden");
-    showToast("Schedule removed.");
+    saveStateToStorage();
+    renderBusyBlocksList();
+    showToast("Cleared all busy blocks!");
   });
 }
 
@@ -700,47 +716,58 @@ function setupFileUploadEvents() {
 // 7. PAGE 3: MULTI-COURSE STUDY SCHEDULE GENERATOR & CRUD
 // ============================================================================
 
-/**
-- Generates an intelligent multi-course study schedule balancing all enabled
-- courses based on their target weekly hours, confidence levels, and free calendar slots.
- */
+function buildFreeMinutesSlots(sessionDuration) {
+  const mergedByDay = getMergedBusyIntervalsByDay();
+  const slots = [];
+  const searchStartMin = 8 * 60;
+  const searchEndMin = 23 * 60;
+
+  DAYS_OF_WEEK.forEach(day => {
+    const busy = mergedByDay[day] || [];
+    let cursor = searchStartMin;
+
+    for (const [bStart, bEnd] of busy) {
+      const windowEnd = Math.min(bStart, searchEndMin);
+      while (cursor + sessionDuration <= windowEnd) {
+        slots.push({ day, startMin: cursor });
+        cursor += sessionDuration;
+      }
+      cursor = Math.max(cursor, bEnd);
+    }
+
+    while (cursor + sessionDuration <= searchEndMin) {
+      slots.push({ day, startMin: cursor });
+      cursor += sessionDuration;
+    }
+  });
+
+  return slots;
+}
+
 function generateMultiCourseSchedule() {
   const activeCourses = appState.courses.filter(c => c.enabled);
   if (activeCourses.length === 0) {
     appState.studySessions = [];
+    saveStateToStorage();
     return;
   }
 
   const sessionDuration = appState.studyHabits.sessionLength || 45;
   const sessions = [];
 
-  // Find all free (unblocked) calendar slots from Page 2
-  const freeSlots = [];
-  DAYS_OF_WEEK.forEach(day => {
-    TIME_SLOTS.forEach(slot => {
-      const slotKey = `${day}-${slot.hour}`;
-      if (!appState.busySlots[slotKey]) {
-        freeSlots.push({ day, hour: slot.hour, label: slot.label });
-      }
-    });
-  });
-
-  // Fallback: If no slots marked free, open evening hours
+  let freeSlots = buildFreeMinutesSlots(sessionDuration);
   if (freeSlots.length === 0) {
     DAYS_OF_WEEK.forEach(day => {
-      freeSlots.push({ day, hour: 17, label: "5:00 PM" });
-      freeSlots.push({ day, hour: 18, label: "6:00 PM" });
-      freeSlots.push({ day, hour: 19, label: "7:00 PM" });
+      [17 * 60, 18 * 60, 19 * 60].forEach(startMin => {
+        freeSlots.push({ day, startMin });
+      });
     });
   }
 
-  // Build target session demands per course
-  // Lower confidence courses receive an extra boost
   const courseDemands = [];
   activeCourses.forEach(course => {
     const weeklyMinutes = (course.weeklyHours || 3) * 60;
     const sessionCount = Math.max(1, Math.round(weeklyMinutes / sessionDuration));
-
     const topicsArr = course.focusTopics
       ? course.focusTopics.split(",").map(t => t.trim()).filter(Boolean)
       : ["Core Concept Review", "Practice Problem Set"];
@@ -757,28 +784,24 @@ function generateMultiCourseSchedule() {
     }
   });
 
-  // Shuffle & interleave courses to balance study across the week (distributed practice)
   courseDemands.sort(() => Math.random() - 0.5);
 
-  // Allocate sessions into available free slots
   const totalSlots = freeSlots.length;
   const step = Math.max(1, Math.floor(totalSlots / courseDemands.length));
 
   courseDemands.forEach((demand, index) => {
-    const slotIndex = (index * step) % totalSlots;
-    const slot = freeSlots[slotIndex];
-
-    const hour24 = String(slot.hour).padStart(2, "0") + ":00";
-    const endTimeObj = calculateEndTime(hour24, demand.duration);
+    const slot = freeSlots[(index * step) % totalSlots];
+    const startTime = formatMinutesTo24h(slot.startMin);
+    const endTimeObj = calculateEndTime(startTime, demand.duration);
 
     sessions.push({
-      id: "session_" + Date.now() + "_" + index,
+      id: `session_${Date.now()}_${index}`,
       course: demand.courseCode,
       topic: demand.topic,
       day: slot.day,
-      startTime: hour24,
+      startTime,
       endTime: endTimeObj.timeString,
-      displayTime: `${slot.label} - ${endTimeObj.displayString}`,
+      displayTime: `${formatTimeAmPm(startTime)} - ${endTimeObj.displayString}`,
       durationMinutes: demand.duration,
       studyFormat: appState.studyHabits.tutoringStyle === "practice" ? "Practice Problems" : "Syllabus Review",
       completed: false
@@ -789,20 +812,16 @@ function generateMultiCourseSchedule() {
   saveStateToStorage();
 }
 
-/**
-- Calculates end time string and 12-hour formatted string.
- */
 function calculateEndTime(startTime, durationMinutes) {
-  const parts = startTime.split(":");
-  const hours = parseInt(parts[0], 10);
-  const mins = parseInt(parts[1], 10);
+  const parts = String(startTime).split(":");
+  const hours = parseInt(parts[0], 10) || 0;
+  const mins = parseInt(parts[1], 10) || 0;
 
   const totalMins = hours * 60 + mins + durationMinutes;
   const endHour = Math.floor(totalMins / 60) % 24;
   const endMinute = totalMins % 60;
 
   const timeString = `${String(endHour).padStart(2, "0")}:${String(endMinute).padStart(2, "0")}`;
-
   const period = endHour >= 12 ? "PM" : "AM";
   const displayHour = endHour % 12 === 0 ? 12 : endHour % 12;
   const displayString = `${displayHour}:${String(endMinute).padStart(2, "0")} ${period}`;
@@ -810,24 +829,16 @@ function calculateEndTime(startTime, durationMinutes) {
   return { timeString, displayString };
 }
 
-/**
-- Renders all scheduled sessions onto Page 3 grouped by day of the week.
- */
 function renderStudySessions() {
   const container = document.getElementById("sessions-container");
   const filterSelect = document.getElementById("filter-course-select");
-  const selectedFilter = filterSelect.value;
+  if (!container || !filterSelect) return;
 
-  // Refresh filter options dropdown with currently active courses
   updateCourseFilterDropdown();
-
+  const selectedFilter = filterSelect.value;
   container.innerHTML = "";
 
-  // Apply filter
-  const filtered = appState.studySessions.filter(s => {
-    return selectedFilter === "ALL" || s.course === selectedFilter;
-  });
-
+  const filtered = appState.studySessions.filter(s => selectedFilter === "ALL" || s.course === selectedFilter);
   if (filtered.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
@@ -835,15 +846,11 @@ function renderStudySessions() {
         <button type="button" class="btn btn-outline btn-sm" id="btn-add-first-session">+ Add First Session</button>
       </div>
     `;
-    const btnAddFirst = document.getElementById("btn-add-first-session");
-    if (btnAddFirst) {
-      btnAddFirst.addEventListener("click", openAddSessionModal);
-    }
+    document.getElementById("btn-add-first-session")?.addEventListener("click", openAddSessionModal);
     updatePage3Stats(0, 0);
     return;
   }
 
-  // Group by day of week
   const groupedByDay = {};
   DAYS_OF_WEEK.forEach(d => { groupedByDay[d] = []; });
   filtered.forEach(s => {
@@ -859,59 +866,41 @@ function renderStudySessions() {
 
     const dayGroup = document.createElement("div");
     dayGroup.className = "day-group";
-
-    const dayHeader = document.createElement("h3");
-    dayHeader.className = "day-heading";
-    dayHeader.innerHTML = `${day} <span class="day-pill-count">${daySessions.length} sessions</span>`;
-    dayGroup.appendChild(dayHeader);
+    dayGroup.innerHTML = `<h3 class="day-heading">${day} <span class="day-pill-count">${daySessions.length} sessions</span></h3>`;
 
     daySessions.forEach(session => {
       totalMinutes += session.durationMinutes;
 
       const card = document.createElement("div");
-      card.className = `session-card ${session.completed ? 'completed' : ''}`;
+      card.className = `session-card ${session.completed ? "completed" : ""}`;
       card.dataset.id = session.id;
       card.dataset.course = session.course;
 
       card.innerHTML = `
-        <input type="checkbox" class="session-checkbox" title="Mark as completed" ${session.completed ? 'checked' : ''} />
-
+        <input type="checkbox" class="session-checkbox" title="Mark as completed" ${session.completed ? "checked" : ""} />
         <div class="session-time-col">
-          <span class="session-time-str">${session.displayTime || session.startTime}</span>
+          <span class="session-time-str">${escapeHtml(session.displayTime || session.startTime)}</span>
           <span class="session-duration">${session.durationMinutes} min block</span>
         </div>
-
         <div class="session-details">
           <span class="session-course-tag">${escapeHtml(session.course)}</span>
           <div class="session-topic-title">${escapeHtml(session.topic)}</div>
-          <div class="session-meta-note">Method: ${session.studyFormat}</div>
+          <div class="session-meta-note">Method: ${escapeHtml(session.studyFormat)}</div>
         </div>
-
         <div class="session-actions">
           <button type="button" class="btn-icon-subtle btn-reschedule" title="Move / Reschedule Session">🕒</button>
           <button type="button" class="btn-icon-subtle btn-delete" title="Delete Session">🗑️</button>
         </div>
       `;
 
-      // Checkbox complete
-      const checkbox = card.querySelector(".session-checkbox");
-      checkbox.addEventListener("change", (e) => {
+      card.querySelector(".session-checkbox")?.addEventListener("change", e => {
         session.completed = e.target.checked;
         card.classList.toggle("completed", session.completed);
         saveStateToStorage();
       });
 
-      // Move / Reschedule
-      const btnReschedule = card.querySelector(".btn-reschedule");
-      btnReschedule.addEventListener("click", () => {
-        openEditSessionModal(session);
-      });
-
-      // Delete
-      const btnDelete = card.querySelector(".btn-delete");
-      btnDelete.addEventListener("click", () => {
-        deleteSession(session.id);
-      });
+      card.querySelector(".btn-reschedule")?.addEventListener("click", () => openEditSessionModal(session));
+      card.querySelector(".btn-delete")?.addEventListener("click", () => deleteSession(session.id));
 
       dayGroup.appendChild(card);
     });
@@ -922,16 +911,12 @@ function renderStudySessions() {
   updatePage3Stats(filtered.length, totalMinutes);
 }
 
-/**
-- Updates course filter dropdown options on Page 3.
- */
 function updateCourseFilterDropdown() {
   const select = document.getElementById("filter-course-select");
+  if (!select) return;
   const currentVal = select.value;
-
   const coursesSet = new Set(appState.studySessions.map(s => s.course));
   select.innerHTML = `<option value="ALL">Show All Courses</option>`;
-
   coursesSet.forEach(courseCode => {
     const opt = document.createElement("option");
     opt.value = courseCode;
@@ -941,21 +926,17 @@ function updateCourseFilterDropdown() {
   });
 }
 
-/**
-- Updates stats widgets at top of Page 3.
- */
 function updatePage3Stats(count, minutes) {
-  const hours = (minutes / 60).toFixed(1);
-  document.getElementById("stat-total-sessions").textContent = count;
-  document.getElementById("stat-total-hours").textContent = `${hours} hrs`;
+  const totalSessionsEl = document.getElementById("stat-total-sessions");
+  const totalHoursEl = document.getElementById("stat-total-hours");
+  const coursesSchedEl = document.getElementById("stat-courses-scheduled");
 
+  if (totalSessionsEl) totalSessionsEl.textContent = count;
+  if (totalHoursEl) totalHoursEl.textContent = `${(minutes / 60).toFixed(1)} hrs`;
   const distinctCourses = new Set(appState.studySessions.map(s => s.course)).size;
-  document.getElementById("stat-courses-scheduled").textContent = `${distinctCourses} Classes`;
+  if (coursesSchedEl) coursesSchedEl.textContent = `${distinctCourses} Classes`;
 }
 
-/**
-- Deletes a session by ID and refreshes view.
- */
 function deleteSession(sessionId) {
   appState.studySessions = appState.studySessions.filter(s => s.id !== sessionId);
   saveStateToStorage();
@@ -963,36 +944,22 @@ function deleteSession(sessionId) {
   showToast("Session deleted.");
 }
 
-/**
-- Attaches event listeners for Page 3 controls.
- */
 function setupPage3Events() {
-  document.getElementById("filter-course-select").addEventListener("change", () => {
-    renderStudySessions();
-  });
-
-  document.getElementById("btn-open-add-session-modal").addEventListener("click", openAddSessionModal);
-
-  document.getElementById("btn-regenerate-schedule").addEventListener("click", () => {
+  document.getElementById("filter-course-select")?.addEventListener("change", renderStudySessions);
+  document.getElementById("btn-open-add-session-modal")?.addEventListener("click", openAddSessionModal);
+  document.getElementById("btn-regenerate-schedule")?.addEventListener("click", () => {
     generateMultiCourseSchedule();
     renderStudySessions();
-    showToast("⚡ Multi-course schedule regenerated!");
+    showToast("Multi-course schedule regenerated!");
   });
-
-  document.getElementById("btn-export-ics").addEventListener("click", exportScheduleToIcs);
-
-  document.getElementById("btn-print-schedule").addEventListener("click", () => {
-    window.print();
-  });
+  document.getElementById("btn-export-ics")?.addEventListener("click", exportScheduleToIcs);
+  document.getElementById("btn-print-schedule")?.addEventListener("click", () => window.print());
 }
 
 // ============================================================================
-// 8. MODAL DIALOGS: ADD COURSE & ADD/EDIT SESSION
+// 8. MODAL DIALOGS & CANVAS IMPORT
 // ============================================================================
 
-/**
-- Opens modal to add a new study session.
- */
 function openAddSessionModal() {
   document.getElementById("modal-session-title").textContent = "Add Study Session";
   document.getElementById("modal-session-id").value = "";
@@ -1001,7 +968,6 @@ function openAddSessionModal() {
   document.getElementById("modal-session-start-time").value = "17:00";
   document.getElementById("modal-session-duration").value = "60";
 
-  // Populate course dropdown with active courses
   const courseSelect = document.getElementById("modal-session-course");
   courseSelect.innerHTML = "";
   appState.courses.forEach(c => {
@@ -1011,12 +977,9 @@ function openAddSessionModal() {
     courseSelect.appendChild(opt);
   });
 
-  document.getElementById("session-modal").classList.remove("hidden");
+  document.getElementById("session-modal")?.classList.remove("hidden");
 }
 
-/**
-- Opens modal prefilled to edit/reschedule an existing session.
- */
 function openEditSessionModal(session) {
   document.getElementById("modal-session-title").textContent = "Move / Edit Study Session";
   document.getElementById("modal-session-id").value = session.id;
@@ -1036,20 +999,16 @@ function openEditSessionModal(session) {
     courseSelect.appendChild(opt);
   });
 
-  document.getElementById("session-modal").classList.remove("hidden");
+  document.getElementById("session-modal")?.classList.remove("hidden");
 }
 
-/**
-- Attaches modal form submit and close handlers.
- */
 function setupModalEvents() {
-  // Course Modal
   const courseModal = document.getElementById("course-modal");
-  const closeCourseModal = () => courseModal.classList.add("hidden");
-  document.getElementById("btn-close-course-modal").addEventListener("click", closeCourseModal);
-  document.getElementById("btn-cancel-course-modal").addEventListener("click", closeCourseModal);
+  const closeCourseModal = () => courseModal?.classList.add("hidden");
+  document.getElementById("btn-close-course-modal")?.addEventListener("click", closeCourseModal);
+  document.getElementById("btn-cancel-course-modal")?.addEventListener("click", closeCourseModal);
 
-  document.getElementById("form-course-editor").addEventListener("submit", (e) => {
+  document.getElementById("form-course-editor")?.addEventListener("submit", e => {
     e.preventDefault();
     const code = document.getElementById("modal-course-code").value.trim();
     const term = document.getElementById("modal-course-term").value.trim();
@@ -1060,8 +1019,8 @@ function setupModalEvents() {
     const weeklyHours = parseInt(document.getElementById("modal-course-hours").value, 10) || 3;
     const topics = document.getElementById("modal-course-topics").value.trim();
 
-    const newCourse = {
-      id: "course_" + Date.now(),
+    appState.courses.push({
+      id: `course_${Date.now()}`,
       code,
       name,
       term,
@@ -1073,23 +1032,21 @@ function setupModalEvents() {
       enabled: true,
       color: "#2563eb",
       focusTopics: topics || "General Topic Review"
-    };
+    });
 
-    appState.courses.push(newCourse);
     renderCourseCardsDeck();
     updateGoalsSummaryMetrics();
     saveStateToStorage();
     closeCourseModal();
-    showToast(`✓ Added ${code} to Fall 2026!`);
+    showToast(`Added ${code} to Fall 2026!`);
   });
 
-  // Session Modal
   const sessionModal = document.getElementById("session-modal");
-  const closeSessionModal = () => sessionModal.classList.add("hidden");
-  document.getElementById("btn-close-session-modal").addEventListener("click", closeSessionModal);
-  document.getElementById("btn-cancel-session-modal").addEventListener("click", closeSessionModal);
+  const closeSessionModal = () => sessionModal?.classList.add("hidden");
+  document.getElementById("btn-close-session-modal")?.addEventListener("click", closeSessionModal);
+  document.getElementById("btn-cancel-session-modal")?.addEventListener("click", closeSessionModal);
 
-  document.getElementById("form-session-editor").addEventListener("submit", (e) => {
+  document.getElementById("form-session-editor")?.addEventListener("submit", e => {
     e.preventDefault();
     const sessionId = document.getElementById("modal-session-id").value;
     const course = document.getElementById("modal-session-course").value;
@@ -1098,7 +1055,6 @@ function setupModalEvents() {
     const startTime = document.getElementById("modal-session-start-time").value;
     const durationMinutes = parseInt(document.getElementById("modal-session-duration").value, 10);
     const studyFormat = document.getElementById("modal-session-format").value;
-
     const endTimeObj = calculateEndTime(startTime, durationMinutes);
 
     if (sessionId) {
@@ -1113,10 +1069,10 @@ function setupModalEvents() {
         existing.durationMinutes = durationMinutes;
         existing.studyFormat = studyFormat;
       }
-      showToast("✓ Session updated!");
+      showToast("Session updated!");
     } else {
-      const newSession = {
-        id: "session_" + Date.now(),
+      appState.studySessions.push({
+        id: `session_${Date.now()}`,
         course,
         topic,
         day,
@@ -1126,9 +1082,8 @@ function setupModalEvents() {
         durationMinutes,
         studyFormat,
         completed: false
-      };
-      appState.studySessions.push(newSession);
-      showToast("✓ New study session added!");
+      });
+      showToast("New study session added!");
     }
 
     saveStateToStorage();
@@ -1136,36 +1091,25 @@ function setupModalEvents() {
     closeSessionModal();
   });
 
-  // Import JSON Modal
   const jsonModal = document.getElementById("import-json-modal");
-  const closeJsonModal = () => jsonModal.classList.add("hidden");
-  document.getElementById("btn-close-json-modal").addEventListener("click", closeJsonModal);
-  document.getElementById("btn-cancel-json-modal").addEventListener("click", closeJsonModal);
+  const closeJsonModal = () => jsonModal?.classList.add("hidden");
+  document.getElementById("btn-close-json-modal")?.addEventListener("click", closeJsonModal);
+  document.getElementById("btn-cancel-json-modal")?.addEventListener("click", closeJsonModal);
 
-  document.getElementById("btn-confirm-import-json").addEventListener("click", () => {
+  document.getElementById("btn-confirm-import-json")?.addEventListener("click", () => {
     const vtEmail = document.getElementById("json-vt-email").value.trim();
     const rawJson = document.getElementById("json-paste-area").value;
-
     if (!vtEmail) {
       alert("Enter your VT email so the backend knows whose assignments these are.");
       return;
     }
-
     try {
       const data = JSON.parse(rawJson);
-
-      // The extension exports a flat array of assignment objects
-      // (id, title, course_id, due_at, points_possible, html_url, description_raw).
-      // Accept that directly, or the same array nested under an "assignments" key.
-      const assignments = Array.isArray(data)
-        ? data
-        : Array.isArray(data.assignments) ? data.assignments : null;
-
+      const assignments = Array.isArray(data) ? data : Array.isArray(data.assignments) ? data.assignments : null;
       if (!assignments) {
-        alert("Couldn't find an assignment list in that JSON. Paste the array the extension gives you.");
+        alert("Couldn't find an assignment list in that JSON.");
         return;
       }
-
       appState.vtEmail = vtEmail;
       importAssignmentsFromExtension(vtEmail, assignments);
       closeJsonModal();
@@ -1175,37 +1119,20 @@ function setupModalEvents() {
   });
 }
 
-// ============================================================================
-// 8b. CANVAS CONNECTION: IMPORT REAL ASSIGNMENTS FROM THE EXTENSION
-// ============================================================================
-
-/**
-- Rotating accent colors assigned to newly-discovered Canvas courses,
-- since the extension doesn't tell us a course's branding color.
- */
 const COURSE_COLOR_PALETTE = ["#861F41", "#E87722", "#059669", "#7c3aed", "#2563eb", "#0891b2", "#b45309"];
 
-/**
-- Decodes HTML entities (e.g. "&amp;" -> "&") using the browser's own parser,
-- since assignment titles/descriptions come straight from Canvas's HTML.
- */
 function decodeHtmlEntities(html) {
   const el = document.createElement("textarea");
   el.innerHTML = html;
   return el.value;
 }
 
-/**
-- Best-effort scrape of a course code/name/term out of an assignment's description banner,
-- e.g. "CS 2114 · Software Design & Data Structures · Fall 2026". Not every assignment's
-- description has this banner, so callers must handle a null result.
- */
 function extractCourseLabelFromDescription(descriptionHtml) {
   if (!descriptionHtml) return null;
-
-  const match = descriptionHtml.match(/>\s*([A-Z]{2,5}\s?\d{3,4}[A-Za-z0-9-]*)\s*·\s*([^·<]+?)\s*·\s*([^<]+?)\s*<\/div>/);
+  const match = descriptionHtml.match(
+    />\s*([A-Z]{2,5}\s?\d{3,4}[A-Za-z0-9-]*)\s*·\s*([^·<]+?)\s*·\s*([^<]+?)\s*<\/div>/
+  );
   if (!match) return null;
-
   return {
     code: decodeHtmlEntities(match[1]).trim(),
     name: decodeHtmlEntities(match[2]).trim(),
@@ -1213,24 +1140,14 @@ function extractCourseLabelFromDescription(descriptionHtml) {
   };
 }
 
-/**
-- Imports a flat list of Canvas assignments (as scraped by the extension), grouping them
-- into courses by course_id. Existing Canvas-linked courses are matched and updated in place
-- rather than duplicated, so pasting an updated export re-syncs instead of piling up.
- *
-- This updates the local view immediately (works even if the backend is offline), then
-- separately pushes the same assignments to the Spring Boot backend so they're saved for
-- real, under the given VT email.
- */
 function importAssignmentsFromExtension(vtEmail, assignments) {
   assignments.forEach(assignment => {
     const courseId = assignment.course_id;
     let course = appState.courses.find(c => c.canvasCourseId === courseId);
-
     if (!course) {
       const guess = extractCourseLabelFromDescription(assignment.description_raw);
       course = {
-        id: "course_canvas_" + courseId,
+        id: `course_canvas_${courseId}`,
         canvasCourseId: courseId,
         code: guess ? guess.code : `Course ${courseId}`,
         name: guess ? guess.name : "",
@@ -1247,34 +1164,19 @@ function importAssignmentsFromExtension(vtEmail, assignments) {
       };
       appState.courses.push(course);
     }
-
-    if (!course.assignments) {
-      course.assignments = [];
-    }
-
-    const existingIndex = course.assignments.findIndex(a => a.id === assignment.id);
-    if (existingIndex === -1) {
-      course.assignments.push(assignment);
-    } else {
-      course.assignments[existingIndex] = assignment;
-    }
+    if (!course.assignments) course.assignments = [];
+    const idx = course.assignments.findIndex(a => a.id === assignment.id);
+    if (idx === -1) course.assignments.push(assignment);
+    else course.assignments[idx] = assignment;
   });
-
-  const syncedCourseCount = new Set(assignments.map(a => a.course_id)).size;
 
   renderCourseCardsDeck();
   updateGoalsSummaryMetrics();
   saveStateToStorage();
-  showToast(`⚡ Loaded ${assignments.length} assignment(s) across ${syncedCourseCount} course(s). Saving to backend...`);
-
+  showToast(`Loaded ${assignments.length} assignment(s). Saving to backend...`);
   pushAssignmentsToBackend(vtEmail, assignments);
 }
 
-/**
-- Sends the assignment list to the Spring Boot backend (see /backend) so it's persisted
-- server-side instead of only living in this browser's localStorage. Best-effort: if the
-- backend isn't running, the local import above still worked, so we just surface the failure.
- */
 async function pushAssignmentsToBackend(vtEmail, assignments) {
   try {
     const res = await fetch(`${API_BASE_URL}/api/assignments/import`, {
@@ -1282,55 +1184,39 @@ async function pushAssignmentsToBackend(vtEmail, assignments) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ vtEmail, assignments })
     });
-
     const body = await res.json();
-
     if (!res.ok) {
-      showToast(`⚠ Saved locally, but backend rejected the sync: ${body.message || res.status}`);
+      showToast(`Saved locally, but backend rejected the sync: ${body.message || res.status}`);
       return;
     }
-
-    showToast(`✓ Backend saved ${body.importedCount} assignment(s) across ${body.courseCount} course(s) for ${vtEmail}.`);
-  } catch (err) {
-    showToast(`⚠ Saved locally, but couldn't reach the backend at ${API_BASE_URL}. Is it running?`);
+    showToast(`Backend saved ${body.importedCount} assignment(s) for ${vtEmail}.`);
+  } catch (_) {
+    showToast(`Saved locally, but couldn't reach ${API_BASE_URL}.`);
   }
 }
 
-// ============================================================================
-// 9. EXTENSION SYNC SIMULATION & EXPORT
-// ============================================================================
-
-/**
-- Simulates a live sync from the HokieTutor Chrome extension, importing
-- all Fall 2026 courses and discarding concluded past-year courses.
- */
 function simulateLiveSyncFromExtension() {
   appState.courses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
   renderCourseCardsDeck();
   updateGoalsSummaryMetrics();
   saveStateToStorage();
-  showToast("⚡ Synced with VT Canvas! Loaded 4 Fall 2026 courses.");
+  showToast("Synced with VT Canvas! Loaded 4 Fall 2026 courses.");
 }
 
-/**
-- Exports study schedule to an RFC 5545 .ics calendar file.
- */
 function exportScheduleToIcs() {
   if (!appState.studySessions || appState.studySessions.length === 0) {
     showToast("No study sessions to export!");
     return;
   }
 
-  let icsLines = [
+  const icsLines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//HokieTutor Web App//VT Hacks//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH"
   ];
-
-  const now = new Date();
-  const dateStamp = now.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const dateStamp = `${new Date().toISOString().replace(/[-:]/g, "").split(".")[0]}Z`;
 
   appState.studySessions.forEach((session, index) => {
     icsLines.push("BEGIN:VEVENT");
@@ -1343,7 +1229,6 @@ function exportScheduleToIcs() {
   });
 
   icsLines.push("END:VCALENDAR");
-
   const blob = new Blob([icsLines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1353,40 +1238,30 @@ function exportScheduleToIcs() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-
-  showToast("📥 Exported HokieTutor_Fall2026_Schedule.ics!");
+  showToast("Exported HokieTutor_Fall2026_Schedule.ics!");
 }
-
-// ============================================================================
-// 10. UTILITIES
-// ============================================================================
 
 function formatTimeAmPm(time24) {
   if (!time24) return "";
-  const parts = time24.split(":");
+  const parts = String(time24).split(":");
   let hours = parseInt(parts[0], 10);
   const minutes = parts[1] || "00";
   const ampm = hours >= 12 ? "PM" : "AM";
-  hours = hours % 12;
-  hours = hours ? hours : 12;
+  hours = hours % 12 || 12;
   return `${hours}:${minutes} ${ampm}`;
 }
 
 function escapeHtml(str) {
-  if (!str) return "";
+  if (str === null || str === undefined) return "";
   const div = document.createElement("div");
-  div.textContent = str;
+  div.textContent = String(str);
   return div.innerHTML;
 }
 
 function showToast(message) {
   const toast = document.getElementById("toast");
   if (!toast) return;
-
   toast.textContent = message;
   toast.classList.remove("hidden");
-
-  setTimeout(() => {
-    toast.classList.add("hidden");
-  }, 2800);
+  setTimeout(() => toast.classList.add("hidden"), 2800);
 }
