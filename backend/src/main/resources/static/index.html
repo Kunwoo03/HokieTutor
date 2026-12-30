@@ -19,7 +19,7 @@
           <div class="logo-mark">VT</div>
           <div class="brand-text">
             <h1 class="app-title">HokieTutor <span class="badge badge-accent">Web Application</span></h1>
-            <p class="app-subtitle">Intelligent Tutoring & Study Plan Scheduler for Virginia Tech</p>
+            <p class="app-subtitle">Intelligent Tutoring &amp; Study Plan Scheduler for Virginia Tech</p>
           </div>
         </div>
 
@@ -98,7 +98,7 @@
       <section class="form-section">
         <div class="section-header-row">
           <div>
-            <h2 class="section-title" id="page-1-heading">1. Individual Course Goals & Target Grades</h2>
+            <h2 class="section-title" id="page-1-heading">1. Individual Course Goals &amp; Target Grades</h2>
             <p class="section-desc">
               Customize your target final grade, current confidence, and weekly study time commitment for each class independently:
             </p>
@@ -108,10 +108,7 @@
           </button>
         </div>
 
-        <!-- The Course Cards Deck (Dynamically populated from appState.courses) -->
-        <div class="course-cards-deck" id="course-cards-deck">
-          <!-- Populated by JavaScript -->
-        </div>
+        <div class="course-cards-deck" id="course-cards-deck"></div>
       </section>
 
       <!-- Navigation Actions for Page 1 -->
@@ -122,94 +119,156 @@
     </main>
 
     <!-- =============================================================== -->
-    <!-- PAGE 2: SCHEDULE & AVAILABILITY INPUT                           -->
+    <!-- PAGE 2: GOOGLE-CALENDAR STYLE 24H WEEKLY TIMELINE & BLOCK FORM  -->
     <!-- =============================================================== -->
     <main class="page-view" id="page-2" aria-labelledby="page-2-heading">
       <div class="section-header-box">
-        <h2 class="section-title" id="page-2-heading">Weekly Schedule & Free Study Time</h2>
+        <h2 class="section-title" id="page-2-heading">Weekly Schedule &amp; Free Study Time</h2>
         <p class="section-desc">
-          Upload your timetable screenshot or click the calendar cells below to mark your busy class/work commitments. Unmarked slots become your available study time.
+          Add busy blocks with exact 24-hour times (00:00\~24:00). The weekly calendar updates live with your blocks and buffers.
         </p>
       </div>
 
-      <!-- Option A: File Upload / Timetable Screenshot -->
-      <section class="upload-section card">
-        <div class="upload-dropzone" id="schedule-dropzone">
-          <div class="upload-icon">📷</div>
-          <div class="upload-text">
-            <strong>Upload Schedule or Screenshot</strong>
-            <p>Drag and drop your HokieSpa schedule screenshot or PDF timetable here</p>
-          </div>
-          <input type="file" id="schedule-file-input" accept="image/*,.pdf" class="file-input-hidden" />
-          <button type="button" class="btn btn-outline btn-sm" id="btn-browse-file">Browse Files</button>
-        </div>
-
-        <!-- Preview container for uploaded screenshot -->
-        <div class="upload-preview hidden" id="upload-preview-container">
-          <img id="upload-preview-img" src="" alt="Schedule Preview" />
-          <div class="upload-preview-meta">
-            <span id="upload-file-name" class="file-name">schedule.png</span>
-            <span class="badge badge-success">✓ OCR Classes Detected</span>
-            <button type="button" class="btn-text-danger" id="btn-remove-file">Remove</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Option B: Interactive Weekly Calendar Grid -->
-      <section class="calendar-tool-section card">
-        <div class="calendar-toolbar">
+      <!-- 상단 요약 & 프리셋 1줄 툴바 -->
+      <section class="card p2-toolbar">
+        <div class="p2-toolbar-left">
           <div class="calendar-legend">
-            <span class="legend-item"><span class="legend-box busy"></span> Busy / Class Block</span>
-            <span class="legend-item"><span class="legend-box free"></span> Free For Study</span>
+            <span class="legend-item"><span class="legend-box busy"></span> Busy</span>
+            <span class="legend-item"><span class="legend-box buffer"></span> Buffer</span>
+            <span class="legend-item"><span class="legend-box free"></span> Free</span>
           </div>
-
-          <!-- Quick Preset Buttons -->
-          <div class="preset-buttons">
-            <button type="button" class="btn btn-xs btn-outline" id="btn-preset-weekday-busy">Weekdays 9-5 Busy</button>
-            <button type="button" class="btn btn-xs btn-outline" id="btn-preset-evenings-free">Evenings Free</button>
-            <button type="button" class="btn btn-xs btn-secondary" id="btn-preset-clear">Clear Grid</button>
-          </div>
+          <span class="p2-free-pill">
+            Free: <strong id="total-free-hours-label" class="text-maroon">168.0 hrs/wk</strong>
+          </span>
         </div>
 
-        <!-- The Interactive Weekly Grid -->
-        <div class="grid-table-wrapper">
-          <table class="availability-grid" id="availability-table" aria-label="Weekly availability selector">
-            <thead>
-              <tr>
-                <th scope="col" class="time-col-header">Time</th>
-                <th scope="col">Mon</th>
-                <th scope="col">Tue</th>
-                <th scope="col">Wed</th>
-                <th scope="col">Thu</th>
-                <th scope="col">Fri</th>
-                <th scope="col">Sat</th>
-                <th scope="col">Sun</th>
-              </tr>
-            </thead>
-            <tbody id="availability-tbody">
-              <!-- Dynamically populated rows via JavaScript -->
-            </tbody>
-          </table>
-        </div>
-
-        <div class="availability-summary">
-          <p>Available Free Study Time: <strong id="total-free-hours-label" class="text-maroon">28 hrs/week</strong></p>
-          <small class="text-muted">Click or drag across any cell to toggle between Busy and Free.</small>
+        <div class="preset-buttons">
+          <button type="button" class="btn btn-xs btn-outline" id="btn-preset-weekday-busy">Weekdays 9-5</button>
+          <button type="button" class="btn btn-xs btn-outline" id="btn-preset-evenings-free">Evenings Free</button>
+          <button type="button" class="btn btn-xs btn-secondary" id="btn-preset-clear">Clear All</button>
         </div>
       </section>
 
-      <!-- Navigation Bar for Step 2 -->
-      <div class="step-actions">
-        <button type="button" class="btn btn-secondary" id="btn-back-to-1">&larr; Back to Goals</button>
-        <button type="button" class="btn btn-primary" id="btn-next-to-3">Generate Multi-Course Schedule &rarr;</button>
-      </div>
-    </main>
+      <!-- 메인 2분할: 좌측(캘린더) / 우측(입력 폼 + 블록 목록) -->
+      <div class="p2-layout">
+        <!-- 좌측: 구글 캘린더 스타일 빈 주간 타임라인 -->
+        <section class="card p2-calendar-card">
+          <div class="gcal-wrapper" id="gcal-scroll-container">
+            <!-- 요일 헤더 -->
+            <div class="gcal-header">
+              <div class="gcal-tz-cell">24H</div>
+              <div class="gcal-day-head" data-day="Sun">SUN</div>
+              <div class="gcal-day-head" data-day="Mon">MON</div>
+              <div class="gcal-day-head" data-day="Tue">TUE</div>
+              <div class="gcal-day-head" data-day="Wed">WED</div>
+              <div class="gcal-day-head" data-day="Thu">THU</div>
+              <div class="gcal-day-head" data-day="Fri">FRI</div>
+              <div class="gcal-day-head" data-day="Sat">SAT</div>
+            </div>
+
+            <!-- 24시간 그리드 바디 (JS에서 눈금선과 블록 동적 렌더링) -->
+            <div class="gcal-body" id="gcal-body">
+              <div class="gcal-time-axis" id="gcal-time-axis"></div>
+              <div class="gcal-columns" id="gcal-columns">
+                <div class="gcal-day-col" data-day="Sun"></div>
+                <div class="gcal-day-col" data-day="Mon"></div>
+                <div class="gcal-day-col" data-day="Tue"></div>
+                <div class="gcal-day-col" data-day="Wed"></div>
+                <div class="gcal-day-col" data-day="Thu"></div>
+                <div class="gcal-day-col" data-day="Fri"></div>
+                <div class="gcal-day-col" data-day="Sat"></div>
+              </div>
+            </div>
+          </div>
+          <small class="text-muted p2-cal-hint">Click any block on the calendar to remove it.</small>
+        </section>
+
+        <!-- 우측: 컴팩트 입력 폼 + 블록 리스트 -->
+        <aside class="p2-sidebar">
+          <section class="card p2-form-card">
+            <h3 class="p2-side-title">Add Busy Block</h3>
+
+            <form id="busy-block-form" class="busy-block-form">
+              <div class="form-group">
+                <label class="form-label">Days</label>
+                <div class="day-chip-row" id="busy-days-group">
+                  <label class="day-chip"><input type="checkbox" value="Sun" /><span>S</span></label>
+                  <label class="day-chip"><input type="checkbox" value="Mon" checked /><span>M</span></label>
+                  <label class="day-chip"><input type="checkbox" value="Tue" /><span>T</span></label>
+                  <label class="day-chip"><input type="checkbox" value="Wed" checked /><span>W</span></label>
+                  <label class="day-chip"><input type="checkbox" value="Thu" /><span>T</span></label>
+                  <label class="day-chip"><input type="checkbox" value="Fri" checked /><span>F</span></label>
+                  <label class="day-chip"><input type="checkbox" value="Sat" /><span>S</span></label>
+                </div>
+              </div>
+
+              <div class="grid-2-col-tight">
+                <div class="form-group">
+                  <label for="busy-start-time" class="form-label">Start (HH:MM)</label>
+                  <input
+                    type="text"
+                    id="busy-start-time"
+                    class="form-control form-control-sm"
+                    value="09:05"
+                    pattern="^([01]\d|2[0-3]):[0-5]\d$"
+                    placeholder="09:05"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="busy-end-time" class="form-label">End (24:00 max)</label>
+                  <input
+                    type="text"
+                    id="busy-end-time"
+                    class="form-control form-control-sm"
+                    value="10:20"
+                    pattern="^([01]\d|2[0-3]):[0-5]\d$\vert{}^24:00$"
+                    placeholder="10:20"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="grid-2-col-tight">
+                <div class="form-group">
+                  <label for="busy-category" class="form-label">Category</label>
+                  <select id="busy-category" class="form-control form-control-sm">
+                    <option value="Class">Class</option>
+                    <option value="Lab">Lab</option>
+                    <option value="Work">Work</option>
+                    <option value="Gym">Gym</option>
+                    <option value="Commute">Commute</option>
+                    <option value="Personal">Personal</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="busy-buffer-min" class="form-label">Buffer (min)</label>
+                  <input
+                    type="number"
+                    id="busy-buffer-min"
+                    class="form-control form-control-sm"
+                    min="0"
+                    max="60"
+                    step="5"
+                    value="10"
+                  />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="busy-reason" class="form-label">Reason / Title</label>
+                <input
+                  type="text"
+                  id="busy-reason"
+                  class="form-control form-control-sm"
+                  placeholder="e.g. CS 2114
 
     <!-- =============================================================== -->
     <!-- PAGE 3: PERSONALIZED MULTI-COURSE STUDY SCHEDULE                -->
     <!-- =============================================================== -->
     <main class="page-view" id="page-3" aria-labelledby="page-3-heading">
-      <!-- Top Overview Stats -->
       <section class="schedule-summary-bar card">
         <div class="stat-cell">
           <span class="stat-number" id="stat-total-sessions">12</span>
@@ -229,13 +288,11 @@
         </div>
       </section>
 
-      <!-- Control Toolbar: Add session, filter, export -->
       <section class="schedule-controls">
         <div class="filter-controls">
           <label for="filter-course-select" class="sr-only">Filter by Course</label>
           <select id="filter-course-select" class="form-control form-control-sm">
             <option value="ALL">Show All Courses</option>
-            <!-- Injected by JavaScript based on active courses -->
           </select>
         </div>
 
@@ -247,12 +304,8 @@
         </div>
       </section>
 
-      <!-- The Schedule Sessions List (Grouped by Day) -->
-      <section class="sessions-container" id="sessions-container" aria-live="polite">
-        <!-- Injected via JavaScript -->
-      </section>
+      <section class="sessions-container" id="sessions-container" aria-live="polite"></section>
 
-      <!-- Navigation Bar for Step 3 -->
       <div class="step-actions">
         <button type="button" class="btn btn-secondary" id="btn-back-to-2">&larr; Back to Availability</button>
         <button type="button" class="btn btn-primary" id="btn-finish-done">Save Schedule</button>
@@ -342,14 +395,11 @@
         </div>
 
         <form id="form-session-editor">
-          <!-- Hidden session ID for edit mode -->
           <input type="hidden" id="modal-session-id" value="" />
 
           <div class="form-group">
             <label for="modal-session-course" class="form-label">Course:</label>
-            <select id="modal-session-course" class="form-control" required>
-              <!-- Populated by JavaScript -->
-            </select>
+            <select id="modal-session-course" class="form-control" required></select>
           </div>
 
           <div class="form-group">
@@ -435,7 +485,7 @@
 
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" id="btn-cancel-json-modal">Cancel</button>
-          <button type="button" class="btn btn-primary" id="btn-confirm-import-json">Import & Sync</button>
+          <button type="button" class="btn btn-primary" id="btn-confirm-import-json">Import &amp; Sync</button>
         </div>
       </div>
     </div>
@@ -445,7 +495,6 @@
 
   </div>
 
-  <!-- External JavaScript Logic -->
   <script src="app.js"></script>
 </body>
 </html>
