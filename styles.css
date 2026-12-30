@@ -425,7 +425,7 @@ body {
 /* Settings Grid for Each Course */
 .course-settings-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1.2fr;
+  grid-template-columns: 1fr;
   gap: 12px;
 }
 
@@ -498,52 +498,6 @@ body {
 
 .course-card.disabled .course-settings-grid {
   pointer-events: none;
-}
-
-/* General Study Habits / Radio Pills */
-.radio-pill-group {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-.radio-pill input[type="radio"] {
-  display: none;
-}
-
-.pill-card {
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  transition: all 0.2s ease;
-  background: var(--bg-card);
-}
-
-.pill-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--text-main);
-  margin-bottom: 4px;
-}
-
-.pill-subtitle {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.35;
-}
-
-.radio-pill input[type="radio"]:checked + .pill-card {
-  border-color: var(--vt-maroon);
-  background-color: rgba(134, 31, 65, 0.04);
-  box-shadow: 0 0 0 2px var(--vt-maroon);
-}
-
-.radio-pill input[type="radio"]:checked + .pill-card .pill-title {
-  color: var(--vt-maroon);
 }
 
 .grid-2-col {

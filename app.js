@@ -1,14 +1,14 @@
 /**
- * ============================================================================
- * HOKIETUTOR - VT CANVAS AI STUDY SCHEDULER (WEB APPLICATION)
- * Hackathon Project for VT Hacks
- * ============================================================================
- * This standalone web application receives scraped data from the HokieTutor
- * Chrome extension, asks for individual course academic goals and weekly availability,
- * and generates an intelligent, personalized multi-course study schedule.
+- ============================================================================
+- HOKIETUTOR - VT CANVAS AI STUDY SCHEDULER (WEB APPLICATION)
+- Hackathon Project for VT Hacks
+- ============================================================================
+- This standalone web application receives scraped data from the HokieTutor
+- Chrome extension, asks for individual course academic goals and weekly availability,
+- and generates an intelligent, personalized multi-course study schedule.
  *
- * Detailed comments are provided on each line and block explaining functionality.
- * ============================================================================
+- Detailed comments are provided on each line and block explaining functionality.
+- ============================================================================
  */
 
 // Strict mode ensures cleaner code and prevents silent errors
@@ -19,8 +19,8 @@
 // ============================================================================
 
 /**
- * Base URL of the HokieTutor Spring Boot backend (see /backend in this repo).
- * Run it locally with `./mvnw spring-boot:run` from the backend folder.
+- Base URL of the HokieTutor Spring Boot backend (see /backend in this repo).
+- Run it locally with `./mvnw spring-boot:run` from the backend folder.
  */
 const API_BASE_URL = "http://localhost:8080";
 
@@ -29,12 +29,12 @@ const API_BASE_URL = "http://localhost:8080";
 // ============================================================================
 
 /**
- * Days of the week used across the calendar grid and session grouping
+- Days of the week used across the calendar grid and session grouping
  */
 const DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /**
- * Standard daily hour slots (8 AM to 10 PM) for the availability table
+- Standard daily hour slots (8 AM to 10 PM) for the availability table
  */
 const TIME_SLOTS = [
   { hour: 8, label: "8:00 AM" },
@@ -54,12 +54,12 @@ const TIME_SLOTS = [
 ];
 
 /**
- * Initial Fall 2026 course data reflecting the student's active Canvas courses:
- * - MATH 1226 (Juste CRN 87487) - Calculus II (Fall 2026)
- * - PSYC 1004 - Introductory Psychology (Fall 2026)
- * - ENGE 1215 - Foundations of Green Engineering (Fall 2026)
- * - CS 2114 - Software Design & Data Structures (Fall 2026)
- * Note: Past-year courses like PHYS 2306 are filtered out automatically.
+- Initial Fall 2026 course data reflecting the student's active Canvas courses:
+- - MATH 1226 (Juste CRN 87487) - Calculus II (Fall 2026)
+- - PSYC 1004 - Introductory Psychology (Fall 2026)
+- - ENGE 1215 - Foundations of Green Engineering (Fall 2026)
+- - CS 2114 - Software Design & Data Structures (Fall 2026)
+- Note: Past-year courses like PHYS 2306 are filtered out automatically.
  */
 const DEFAULT_COURSES = [
   {
@@ -125,7 +125,7 @@ const DEFAULT_COURSES = [
 ];
 
 /**
- * Global application state
+- Global application state
  */
 let appState = {
   // Current active wizard step (1: Goals, 2: Availability, 3: Schedule)
@@ -137,7 +137,7 @@ let appState = {
   // List of active student courses with their individual goals
   courses: JSON.parse(JSON.stringify(DEFAULT_COURSES)),
 
-  // General studying habits & format
+  // General studying habits & format (UI 섹션 삭제됨 - 기본값 유지)
   studyHabits: {
     studySpeed: "balanced",       // thorough | balanced | fast
     sessionLength: 45,            // minutes per session (30, 45, 60, 90)
@@ -156,7 +156,7 @@ let appState = {
 // ============================================================================
 
 /**
- * Saves current application state to browser localStorage.
+- Saves current application state to browser localStorage.
  */
 function saveStateToStorage() {
   try {
@@ -167,7 +167,7 @@ function saveStateToStorage() {
 }
 
 /**
- * Loads previous state from browser localStorage if available.
+- Loads previous state from browser localStorage if available.
  */
 function loadStateFromStorage() {
   try {
@@ -187,7 +187,7 @@ function loadStateFromStorage() {
 // ============================================================================
 
 /**
- * Runs once DOM is loaded: restores state, builds UI components, and attaches events.
+- Runs once DOM is loaded: restores state, builds UI components, and attaches events.
  */
 document.addEventListener("DOMContentLoaded", () => {
   // 1. Load state from localStorage
@@ -202,8 +202,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // 4. Build interactive 7-day availability grid for Page 2
   buildAvailabilityGrid();
 
-  // 5. Populate general study habits
-  hydrateStudyHabits();
+  // 5. Populate general study habits (UI 섹션 삭제로 비활성화)
+  // hydrateStudyHabits();
 
   // 6. Setup all button click and change events
   setupNavigationEvents();
@@ -221,8 +221,8 @@ document.addEventListener("DOMContentLoaded", () => {
 // ============================================================================
 
 /**
- * Switches the active page view and updates wizard step buttons.
- * @param {number} stepNumber - Step to show (1, 2, or 3)
+- Switches the active page view and updates wizard step buttons.
+- @param {number} stepNumber - Step to show (1, 2, or 3)
  */
 function goToStep(stepNumber) {
   if (stepNumber < 1 || stepNumber > 3) return;
@@ -256,7 +256,7 @@ function goToStep(stepNumber) {
 }
 
 /**
- * Attaches navigation event listeners to wizard step buttons.
+- Attaches navigation event listeners to wizard step buttons.
  */
 function setupNavigationEvents() {
   // Header step buttons
@@ -294,7 +294,7 @@ function setupNavigationEvents() {
 // ============================================================================
 
 /**
- * Renders individual course goal cards dynamically into the DOM.
+- Renders individual course goal cards dynamically into the DOM.
  */
 function renderCourseCardsDeck() {
   const container = document.getElementById("course-cards-deck");
@@ -355,33 +355,8 @@ function renderCourseCardsDeck() {
         </div>
       </div>
 
-      <!-- Settings Grid: Goal Grade, Confidence, Weekly Hours, Focus Topics -->
+      <!-- Settings Grid: Focus Topics만 유지 -->
       <div class="course-settings-grid">
-        <div class="form-group">
-          <label class="form-label">Target Grade:</label>
-          <select class="form-control form-control-sm select-goal-grade">
-            <option value="A" ${course.goalGrade === 'A' ? 'selected' : ''}>A (93 - 100%)</option>
-            <option value="A-" ${course.goalGrade === 'A-' ? 'selected' : ''}>A- (90 - 92%)</option>
-            <option value="B+" ${course.goalGrade === 'B+' ? 'selected' : ''}>B+ (87 - 89%)</option>
-            <option value="B" ${course.goalGrade === 'B' ? 'selected' : ''}>B (83 - 86%)</option>
-            <option value="Pass" ${course.goalGrade === 'Pass' ? 'selected' : ''}>Pass Only</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Subject Confidence:</label>
-          <select class="form-control form-control-sm select-confidence">
-            <option value="low" ${course.confidence === 'low' ? 'selected' : ''}>Low (Needs tutoring)</option>
-            <option value="medium" ${course.confidence === 'medium' ? 'selected' : ''}>Medium (Needs practice)</option>
-            <option value="high" ${course.confidence === 'high' ? 'selected' : ''}>High (Exam refinement)</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Weekly Hours Target:</label>
-          <input type="number" class="form-control form-control-sm input-weekly-hours" min="1" max="15" value="${course.weeklyHours || 3}" />
-        </div>
-
         <div class="form-group">
           <label class="form-label">Focus Topics:</label>
           <div class="topic-pills-container">
@@ -400,29 +375,7 @@ function renderCourseCardsDeck() {
       saveStateToStorage();
     });
 
-    // 2. Goal grade change listener
-    const selectGoal = card.querySelector(".select-goal-grade");
-    selectGoal.addEventListener("change", (e) => {
-      course.goalGrade = e.target.value;
-      saveStateToStorage();
-    });
-
-    // 3. Confidence level change listener
-    const selectConf = card.querySelector(".select-confidence");
-    selectConf.addEventListener("change", (e) => {
-      course.confidence = e.target.value;
-      saveStateToStorage();
-    });
-
-    // 4. Weekly hours input listener
-    const inputHours = card.querySelector(".input-weekly-hours");
-    inputHours.addEventListener("change", (e) => {
-      course.weeklyHours = Math.max(1, parseInt(e.target.value, 10) || 1);
-      updateGoalsSummaryMetrics();
-      saveStateToStorage();
-    });
-
-    // 5. Delete course listener
+    // 2. Delete course listener
     const btnDelete = card.querySelector(".btn-delete-course");
     btnDelete.addEventListener("click", () => {
       deleteCourse(course.id);
@@ -433,7 +386,7 @@ function renderCourseCardsDeck() {
 }
 
 /**
- * Recalculates and updates top aggregated metrics: total weekly hours, active courses count.
+- Recalculates and updates top aggregated metrics: total weekly hours, active courses count.
  */
 function updateGoalsSummaryMetrics() {
   const activeCourses = appState.courses.filter(c => c.enabled);
@@ -450,8 +403,8 @@ function updateGoalsSummaryMetrics() {
 }
 
 /**
- * Removes a course from the active term list.
- * @param {string} courseId - ID of course to remove
+- Removes a course from the active term list.
+- @param {string} courseId - ID of course to remove
  */
 function deleteCourse(courseId) {
   appState.courses = appState.courses.filter(c => c.id !== courseId);
@@ -462,39 +415,26 @@ function deleteCourse(courseId) {
 }
 
 /**
- * Hydrates general study habits (speed, session length, tutoring style).
+- Hydrates general study habits (UI 섹션 삭제됨 - DOM 참조 안 함)
  */
 function hydrateStudyHabits() {
-  const habits = appState.studyHabits;
-
-  // Set selected radio for speed
-  const speedRadio = document.querySelector(`input[name="study_speed"][value="${habits.studySpeed}"]`);
-  if (speedRadio) speedRadio.checked = true;
-
-  // Session length
-  document.getElementById("global-session-length").value = habits.sessionLength || 45;
-
-  // Tutoring style
-  document.getElementById("global-tutoring-style").value = habits.tutoringStyle || "practice";
+  // HTML에서 2. Study Habits & Learning Speed 섹션이 삭제되었으므로 비워둠
 }
 
 /**
- * Reads general habits from Page 1 inputs and saves to state.
+- Reads general habits from Page 1 inputs and saves to state.
+- (UI 섹션 삭제됨 - 기본값으로 고정 저장)
  */
 function saveHabitsFromForm() {
-  const selectedSpeed = document.querySelector('input[name="study_speed"]:checked');
-  if (selectedSpeed) {
-    appState.studyHabits.studySpeed = selectedSpeed.value;
-  }
-
-  appState.studyHabits.sessionLength = parseInt(document.getElementById("global-session-length").value, 10) || 45;
-  appState.studyHabits.tutoringStyle = document.getElementById("global-tutoring-style").value;
+  appState.studyHabits.studySpeed = "balanced";
+  appState.studyHabits.sessionLength = 45;
+  appState.studyHabits.tutoringStyle = "practice";
 
   saveStateToStorage();
 }
 
 /**
- * Attaches event listeners on Page 1.
+- Attaches event listeners on Page 1.
  */
 function setupPage1Events() {
   // Save Draft button
@@ -525,7 +465,7 @@ function setupPage1Events() {
 // ============================================================================
 
 /**
- * Dynamically builds 7-day x 14-hour table rows in DOM.
+- Dynamically builds 7-day x 14-hour table rows in DOM.
  */
 function buildAvailabilityGrid() {
   const tbody = document.getElementById("availability-tbody");
@@ -563,7 +503,7 @@ function buildAvailabilityGrid() {
 }
 
 /**
- * Sets up mouse drag and click toggling for availability grid.
+- Sets up mouse drag and click toggling for availability grid.
  */
 function setupPage2Events() {
   const table = document.getElementById("availability-table");
@@ -632,7 +572,7 @@ function setupPage2Events() {
 }
 
 /**
- * Toggles a single grid cell state.
+- Toggles a single grid cell state.
  */
 function toggleCellState(cell, makeBusy) {
   const day = cell.dataset.day;
@@ -649,7 +589,7 @@ function toggleCellState(cell, makeBusy) {
 }
 
 /**
- * Syncs DOM cells to `appState.busySlots`.
+- Syncs DOM cells to `appState.busySlots`.
  */
 function applyBusySlotsToGrid() {
   const cells = document.querySelectorAll(".time-slot-cell");
@@ -670,7 +610,7 @@ function applyBusySlotsToGrid() {
 }
 
 /**
- * Calculates and updates available study hours.
+- Calculates and updates available study hours.
  */
 function updateAvailableHoursCount() {
   const totalSlots = DAYS_OF_WEEK.length * TIME_SLOTS.length; // 7 * 14 = 98 slots
@@ -684,7 +624,7 @@ function updateAvailableHoursCount() {
 }
 
 /**
- * File upload / Screenshot dropzone logic with OCR simulation.
+- File upload / Screenshot dropzone logic with OCR simulation.
  */
 function setupFileUploadEvents() {
   const dropzone = document.getElementById("schedule-dropzone");
@@ -761,8 +701,8 @@ function setupFileUploadEvents() {
 // ============================================================================
 
 /**
- * Generates an intelligent multi-course study schedule balancing all enabled
- * courses based on their target weekly hours, confidence levels, and free calendar slots.
+- Generates an intelligent multi-course study schedule balancing all enabled
+- courses based on their target weekly hours, confidence levels, and free calendar slots.
  */
 function generateMultiCourseSchedule() {
   const activeCourses = appState.courses.filter(c => c.enabled);
@@ -850,7 +790,7 @@ function generateMultiCourseSchedule() {
 }
 
 /**
- * Calculates end time string and 12-hour formatted string.
+- Calculates end time string and 12-hour formatted string.
  */
 function calculateEndTime(startTime, durationMinutes) {
   const parts = startTime.split(":");
@@ -871,7 +811,7 @@ function calculateEndTime(startTime, durationMinutes) {
 }
 
 /**
- * Renders all scheduled sessions onto Page 3 grouped by day of the week.
+- Renders all scheduled sessions onto Page 3 grouped by day of the week.
  */
 function renderStudySessions() {
   const container = document.getElementById("sessions-container");
@@ -983,7 +923,7 @@ function renderStudySessions() {
 }
 
 /**
- * Updates course filter dropdown options on Page 3.
+- Updates course filter dropdown options on Page 3.
  */
 function updateCourseFilterDropdown() {
   const select = document.getElementById("filter-course-select");
@@ -1002,7 +942,7 @@ function updateCourseFilterDropdown() {
 }
 
 /**
- * Updates stats widgets at top of Page 3.
+- Updates stats widgets at top of Page 3.
  */
 function updatePage3Stats(count, minutes) {
   const hours = (minutes / 60).toFixed(1);
@@ -1014,7 +954,7 @@ function updatePage3Stats(count, minutes) {
 }
 
 /**
- * Deletes a session by ID and refreshes view.
+- Deletes a session by ID and refreshes view.
  */
 function deleteSession(sessionId) {
   appState.studySessions = appState.studySessions.filter(s => s.id !== sessionId);
@@ -1024,7 +964,7 @@ function deleteSession(sessionId) {
 }
 
 /**
- * Attaches event listeners for Page 3 controls.
+- Attaches event listeners for Page 3 controls.
  */
 function setupPage3Events() {
   document.getElementById("filter-course-select").addEventListener("change", () => {
@@ -1051,7 +991,7 @@ function setupPage3Events() {
 // ============================================================================
 
 /**
- * Opens modal to add a new study session.
+- Opens modal to add a new study session.
  */
 function openAddSessionModal() {
   document.getElementById("modal-session-title").textContent = "Add Study Session";
@@ -1075,7 +1015,7 @@ function openAddSessionModal() {
 }
 
 /**
- * Opens modal prefilled to edit/reschedule an existing session.
+- Opens modal prefilled to edit/reschedule an existing session.
  */
 function openEditSessionModal(session) {
   document.getElementById("modal-session-title").textContent = "Move / Edit Study Session";
@@ -1100,7 +1040,7 @@ function openEditSessionModal(session) {
 }
 
 /**
- * Attaches modal form submit and close handlers.
+- Attaches modal form submit and close handlers.
  */
 function setupModalEvents() {
   // Course Modal
@@ -1240,14 +1180,14 @@ function setupModalEvents() {
 // ============================================================================
 
 /**
- * Rotating accent colors assigned to newly-discovered Canvas courses,
- * since the extension doesn't tell us a course's branding color.
+- Rotating accent colors assigned to newly-discovered Canvas courses,
+- since the extension doesn't tell us a course's branding color.
  */
 const COURSE_COLOR_PALETTE = ["#861F41", "#E87722", "#059669", "#7c3aed", "#2563eb", "#0891b2", "#b45309"];
 
 /**
- * Decodes HTML entities (e.g. "&amp;" -> "&") using the browser's own parser,
- * since assignment titles/descriptions come straight from Canvas's HTML.
+- Decodes HTML entities (e.g. "&amp;" -> "&") using the browser's own parser,
+- since assignment titles/descriptions come straight from Canvas's HTML.
  */
 function decodeHtmlEntities(html) {
   const el = document.createElement("textarea");
@@ -1256,9 +1196,9 @@ function decodeHtmlEntities(html) {
 }
 
 /**
- * Best-effort scrape of a course code/name/term out of an assignment's description banner,
- * e.g. "CS 2114 · Software Design & Data Structures · Fall 2026". Not every assignment's
- * description has this banner, so callers must handle a null result.
+- Best-effort scrape of a course code/name/term out of an assignment's description banner,
+- e.g. "CS 2114 · Software Design & Data Structures · Fall 2026". Not every assignment's
+- description has this banner, so callers must handle a null result.
  */
 function extractCourseLabelFromDescription(descriptionHtml) {
   if (!descriptionHtml) return null;
@@ -1274,13 +1214,13 @@ function extractCourseLabelFromDescription(descriptionHtml) {
 }
 
 /**
- * Imports a flat list of Canvas assignments (as scraped by the extension), grouping them
- * into courses by course_id. Existing Canvas-linked courses are matched and updated in place
- * rather than duplicated, so pasting an updated export re-syncs instead of piling up.
+- Imports a flat list of Canvas assignments (as scraped by the extension), grouping them
+- into courses by course_id. Existing Canvas-linked courses are matched and updated in place
+- rather than duplicated, so pasting an updated export re-syncs instead of piling up.
  *
- * This updates the local view immediately (works even if the backend is offline), then
- * separately pushes the same assignments to the Spring Boot backend so they're saved for
- * real, under the given VT email.
+- This updates the local view immediately (works even if the backend is offline), then
+- separately pushes the same assignments to the Spring Boot backend so they're saved for
+- real, under the given VT email.
  */
 function importAssignmentsFromExtension(vtEmail, assignments) {
   assignments.forEach(assignment => {
@@ -1331,9 +1271,9 @@ function importAssignmentsFromExtension(vtEmail, assignments) {
 }
 
 /**
- * Sends the assignment list to the Spring Boot backend (see /backend) so it's persisted
- * server-side instead of only living in this browser's localStorage. Best-effort: if the
- * backend isn't running, the local import above still worked, so we just surface the failure.
+- Sends the assignment list to the Spring Boot backend (see /backend) so it's persisted
+- server-side instead of only living in this browser's localStorage. Best-effort: if the
+- backend isn't running, the local import above still worked, so we just surface the failure.
  */
 async function pushAssignmentsToBackend(vtEmail, assignments) {
   try {
@@ -1361,8 +1301,8 @@ async function pushAssignmentsToBackend(vtEmail, assignments) {
 // ============================================================================
 
 /**
- * Simulates a live sync from the HokieTutor Chrome extension, importing
- * all Fall 2026 courses and discarding concluded past-year courses.
+- Simulates a live sync from the HokieTutor Chrome extension, importing
+- all Fall 2026 courses and discarding concluded past-year courses.
  */
 function simulateLiveSyncFromExtension() {
   appState.courses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
@@ -1373,7 +1313,7 @@ function simulateLiveSyncFromExtension() {
 }
 
 /**
- * Exports study schedule to an RFC 5545 .ics calendar file.
+- Exports study schedule to an RFC 5545 .ics calendar file.
  */
 function exportScheduleToIcs() {
   if (!appState.studySessions || appState.studySessions.length === 0) {

@@ -38,7 +38,7 @@
       <nav class="step-indicator" aria-label="Setup Navigation Steps">
         <button class="step-btn active" id="step-nav-1" data-step="1">
           <span class="step-num">1</span>
-          <span class="step-label">Course Goals & Habits</span>
+          <span class="step-label">Course Goals</span>
         </button>
         <div class="step-divider"></div>
         <button class="step-btn" id="step-nav-2" data-step="2">
@@ -54,7 +54,7 @@
     </header>
 
     <!-- =============================================================== -->
-    <!-- PAGE 1: MULTI-COURSE GOALS & STUDY HABITS                       -->
+    <!-- PAGE 1: MULTI-COURSE GOALS                                      -->
     <!-- =============================================================== -->
     <main class="page-view active" id="page-1" aria-labelledby="page-1-heading">
 
@@ -111,63 +111,6 @@
         <!-- The Course Cards Deck (Dynamically populated from appState.courses) -->
         <div class="course-cards-deck" id="course-cards-deck">
           <!-- Populated by JavaScript -->
-        </div>
-      </section>
-
-      <!-- Section: General Study Habits & Intensity -->
-      <section class="form-section">
-        <h2 class="section-title">2. Study Habits & Learning Speed</h2>
-        <p class="section-desc">Set your overall learning pace and tutoring methodology:</p>
-
-        <div class="form-group">
-          <label class="form-label">Studying Pace / Speed:</label>
-          <div class="radio-pill-group" role="radiogroup" aria-label="Studying Pace">
-            <label class="radio-pill">
-              <input type="radio" name="study_speed" value="thorough" />
-              <div class="pill-card">
-                <span class="pill-title">Deep & Thorough</span>
-                <span class="pill-subtitle">1.5x time per topic. Extensive notes, concept maps, and video reviews.</span>
-              </div>
-            </label>
-
-            <label class="radio-pill">
-              <input type="radio" name="study_speed" value="balanced" checked />
-              <div class="pill-card">
-                <span class="pill-title">Balanced & Steady</span>
-                <span class="pill-subtitle">1.0x standard pace. Equal mix of theory comprehension and problem solving.</span>
-              </div>
-            </label>
-
-            <label class="radio-pill">
-              <input type="radio" name="study_speed" value="fast" />
-              <div class="pill-card">
-                <span class="pill-title">Fast-Track / Sprint</span>
-                <span class="pill-subtitle">High-intensity cram mode. High-yield exam topics and past midterms only.</span>
-              </div>
-            </label>
-          </div>
-        </div>
-
-        <div class="grid-2-col">
-          <div class="form-group">
-            <label for="global-session-length" class="form-label">Preferred Session Duration:</label>
-            <select id="global-session-length" class="form-control">
-              <option value="30">30 minutes (Micro-bursts / Quick drills)</option>
-              <option value="45" selected>45 minutes (Pomodoro Friendly)</option>
-              <option value="60">60 minutes (Standard block)</option>
-              <option value="90">90 minutes (Deep Focus Deep-Dive)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="global-tutoring-style" class="form-label">Primary Tutoring Style:</label>
-            <select id="global-tutoring-style" class="form-control">
-              <option value="practice" selected>Active Recall & Problem Sets (Recommended for STEM)</option>
-              <option value="theory">Concept Breakdown & Lecture Slide Review</option>
-              <option value="flashcards">Flashcard Drills & Definition Retention</option>
-              <option value="past-exams">Mock Exam Questions & Time-Trial Testing</option>
-            </select>
-          </div>
         </div>
       </section>
 
