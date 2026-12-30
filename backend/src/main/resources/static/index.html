@@ -7,12 +7,9 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- ================================================================= -->
-  <!-- MAIN WEB APPLICATION CONTAINER                                    -->
-  <!-- ================================================================= -->
   <div class="app-container">
 
-    <!-- HEADER: Virginia Tech Maroon & Burnt Orange Branding -->
+    <!-- HEADER -->
     <header class="app-header">
       <div class="header-content">
         <div class="brand-row">
@@ -23,7 +20,6 @@
           </div>
         </div>
 
-        <!-- Extension Sync & Data Integration Status -->
         <div class="header-actions">
           <button type="button" class="btn btn-sm btn-outline-light" id="btn-import-canvas-json" title="Import Canvas data JSON exported by the Chrome extension">
             📂 Import Extension Data
@@ -34,19 +30,18 @@
         </div>
       </div>
 
-      <!-- STEP PROGRESS WIZARD NAVIGATION -->
       <nav class="step-indicator" aria-label="Setup Navigation Steps">
-        <button class="step-btn active" id="step-nav-1" data-step="1">
+        <button type="button" class="step-btn active" id="step-nav-1" data-step="1">
           <span class="step-num">1</span>
           <span class="step-label">Course Goals</span>
         </button>
         <div class="step-divider"></div>
-        <button class="step-btn" id="step-nav-2" data-step="2">
+        <button type="button" class="step-btn" id="step-nav-2" data-step="2">
           <span class="step-num">2</span>
           <span class="step-label">Weekly Availability</span>
         </button>
         <div class="step-divider"></div>
-        <button class="step-btn" id="step-nav-3" data-step="3">
+        <button type="button" class="step-btn" id="step-nav-3" data-step="3">
           <span class="step-num">3</span>
           <span class="step-label">AI Study Schedule</span>
         </button>
@@ -57,8 +52,6 @@
     <!-- PAGE 1: MULTI-COURSE GOALS                                      -->
     <!-- =============================================================== -->
     <main class="page-view active" id="page-1" aria-labelledby="page-1-heading">
-
-      <!-- Extension Sync Telemetry Banner -->
       <div class="card sync-status-banner">
         <div class="sync-banner-left">
           <div class="sync-status-icon">🎓</div>
@@ -74,7 +67,6 @@
         </div>
       </div>
 
-      <!-- Aggregated Goals Metrics Bar -->
       <section class="goals-summary-bar card">
         <div class="goal-metric">
           <span class="metric-val" id="metric-active-courses">4</span>
@@ -94,7 +86,6 @@
         </div>
       </section>
 
-      <!-- Section: Course-by-Course Goal Cards -->
       <section class="form-section">
         <div class="section-header-row">
           <div>
@@ -111,7 +102,6 @@
         <div class="course-cards-deck" id="course-cards-deck"></div>
       </section>
 
-      <!-- Navigation Actions for Page 1 -->
       <div class="step-actions">
         <button type="button" class="btn btn-secondary" id="btn-save-draft-1">Save Draft</button>
         <button type="button" class="btn btn-primary" id="btn-next-to-2">Proceed to Availability &rarr;</button>
@@ -125,11 +115,10 @@
       <div class="section-header-box">
         <h2 class="section-title" id="page-2-heading">Weekly Schedule &amp; Free Study Time</h2>
         <p class="section-desc">
-          Add busy blocks with exact 24-hour times (00:00\~24:00). The weekly calendar updates live with your blocks and buffers.
+          Add busy blocks with exact 24-hour times (00:00-24:00). The weekly calendar updates live with your blocks and buffers.
         </p>
       </div>
 
-      <!-- 상단 요약 & 프리셋 1줄 툴바 -->
       <section class="card p2-toolbar">
         <div class="p2-toolbar-left">
           <div class="calendar-legend">
@@ -149,12 +138,9 @@
         </div>
       </section>
 
-      <!-- 메인 2분할: 좌측(캘린더) / 우측(입력 폼 + 블록 목록) -->
       <div class="p2-layout">
-        <!-- 좌측: 구글 캘린더 스타일 빈 주간 타임라인 -->
         <section class="card p2-calendar-card">
           <div class="gcal-wrapper" id="gcal-scroll-container">
-            <!-- 요일 헤더 -->
             <div class="gcal-header">
               <div class="gcal-tz-cell">24H</div>
               <div class="gcal-day-head" data-day="Sun">SUN</div>
@@ -166,7 +152,6 @@
               <div class="gcal-day-head" data-day="Sat">SAT</div>
             </div>
 
-            <!-- 24시간 그리드 바디 (JS에서 눈금선과 블록 동적 렌더링) -->
             <div class="gcal-body" id="gcal-body">
               <div class="gcal-time-axis" id="gcal-time-axis"></div>
               <div class="gcal-columns" id="gcal-columns">
@@ -183,7 +168,6 @@
           <small class="text-muted p2-cal-hint">Click any block on the calendar to remove it.</small>
         </section>
 
-        <!-- 우측: 컴팩트 입력 폼 + 블록 리스트 -->
         <aside class="p2-sidebar">
           <section class="card p2-form-card">
             <h3 class="p2-side-title">Add Busy Block</h3>
@@ -223,7 +207,7 @@
                     id="busy-end-time"
                     class="form-control form-control-sm"
                     value="10:20"
-                    pattern="^([01]\d|2[0-3]):[0-5]\d$\vert{}^24:00$"
+                    pattern="^([01]\d|2[0-3]):[0-5]\d$|^24:00$"
                     placeholder="10:20"
                     required
                   />
@@ -263,7 +247,44 @@
                   type="text"
                   id="busy-reason"
                   class="form-control form-control-sm"
-                  placeholder="e.g. CS 2114
+                  placeholder="e.g. CS 2114 Lecture"
+                  required
+                />
+              </div>
+
+              <div class="form-actions-stack">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-add-busy-block" style="width:100%;">
+                  + Add to Calendar
+                </button>
+                <span class="btn-text-danger" id="busy-form-error" role="alert"></span>
+              </div>
+            </form>
+          </section>
+
+          <section class="card p2-list-card">
+            <div class="p2-list-head">
+              <h3 class="p2-side-title">Saved Blocks</h3>
+              <select id="busy-filter-day" class="form-control form-control-sm">
+                <option value="ALL">All</option>
+                <option value="Sun">Sun</option>
+                <option value="Mon">Mon</option>
+                <option value="Tue">Tue</option>
+                <option value="Wed">Wed</option>
+                <option value="Thu">Thu</option>
+                <option value="Fri">Fri</option>
+                <option value="Sat">Sat</option>
+              </select>
+            </div>
+            <div id="busy-blocks-list" class="busy-blocks-list"></div>
+          </section>
+        </aside>
+      </div>
+
+      <div class="step-actions">
+        <button type="button" class="btn btn-secondary" id="btn-back-to-1">&larr; Back to Goals</button>
+        <button type="button" class="btn btn-primary" id="btn-next-to-3">Generate Multi-Course Schedule &rarr;</button>
+      </div>
+    </main>
 
     <!-- =============================================================== -->
     <!-- PAGE 3: PERSONALIZED MULTI-COURSE STUDY SCHEDULE                -->
@@ -312,9 +333,7 @@
       </div>
     </main>
 
-    <!-- =============================================================== -->
-    <!-- MODAL 1: ADD / EDIT COURSE MODAL                                -->
-    <!-- =============================================================== -->
+    <!-- MODAL 1: ADD COURSE -->
     <div class="modal-overlay hidden" id="course-modal" role="dialog" aria-modal="true" aria-labelledby="modal-course-title">
       <div class="modal-card">
         <div class="modal-header">
@@ -384,9 +403,7 @@
       </div>
     </div>
 
-    <!-- =============================================================== -->
-    <!-- MODAL 2: ADD / EDIT STUDY SESSION MODAL                         -->
-    <!-- =============================================================== -->
+    <!-- MODAL 2: ADD / EDIT STUDY SESSION -->
     <div class="modal-overlay hidden" id="session-modal" role="dialog" aria-modal="true" aria-labelledby="modal-session-title">
       <div class="modal-card">
         <div class="modal-header">
@@ -458,9 +475,7 @@
       </div>
     </div>
 
-    <!-- =============================================================== -->
-    <!-- MODAL 3: IMPORT CANVAS EXTENSION JSON MODAL                     -->
-    <!-- =============================================================== -->
+    <!-- MODAL 3: IMPORT CANVAS EXTENSION JSON -->
     <div class="modal-overlay hidden" id="import-json-modal" role="dialog" aria-modal="true" aria-labelledby="modal-json-title">
       <div class="modal-card">
         <div class="modal-header">
@@ -490,9 +505,7 @@
       </div>
     </div>
 
-    <!-- TOAST NOTIFICATION CONTAINER -->
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-
   </div>
 
   <script src="app.js"></script>

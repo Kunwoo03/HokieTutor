@@ -19,26 +19,26 @@ const DAYS_OF_WEEK = [
   "Sunday"
 ];
 
-const BUSY_DAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const BUSY_DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const SHORT_TO_LONG_DAY = {
+  Sun: "Sunday",
   Mon: "Monday",
   Tue: "Tuesday",
   Wed: "Wednesday",
   Thu: "Thursday",
   Fri: "Friday",
-  Sat: "Saturday",
-  Sun: "Sunday"
+  Sat: "Saturday"
 };
 
 const LONG_TO_SHORT_DAY = {
+  Sunday: "Sun",
   Monday: "Mon",
   Tuesday: "Tue",
   Wednesday: "Wed",
   Thursday: "Thu",
   Friday: "Fri",
-  Saturday: "Sat",
-  Sunday: "Sun"
+  Saturday: "Sat"
 };
 
 const TIME_SLOTS = [
@@ -159,18 +159,10 @@ function loadStateFromStorage() {
     console.warn("Could not load from localStorage:", err);
   }
 
-  if (!appState.busySlots || typeof appState.busySlots !== "object") {
-    appState.busySlots = {};
-  }
-  if (!Array.isArray(appState.busyBlocks)) {
-    appState.busyBlocks = [];
-  }
-  if (!Array.isArray(appState.studySessions)) {
-    appState.studySessions = [];
-  }
-  if (!Array.isArray(appState.courses)) {
-    appState.courses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
-  }
+  if (!appState.busySlots || typeof appState.busySlots !== "object") appState.busySlots = {};
+  if (!Array.isArray(appState.busyBlocks)) appState.busyBlocks = [];
+  if (!Array.isArray(appState.studySessions)) appState.studySessions = [];
+  if (!Array.isArray(appState.courses)) appState.courses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
 }
 
 // ============================================================================
@@ -181,6 +173,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadStateFromStorage();
   renderCourseCardsDeck();
   updateGoalsSummaryMetrics();
+  buildCalendarGridLines();
   renderBusyBlocksList();
   hydrateStudyHabits();
 
@@ -206,12 +199,20 @@ function goToStep(stepNumber) {
   for (let i = 1; i <= 3; i++) {
     const stepBtn = document.getElementById(`step-nav-${i}`);
     const pageView = document.getElementById(`page-${i}`);
-
     if (stepBtn) stepBtn.classList.toggle("active", i === stepNumber);
     if (pageView) pageView.classList.toggle("active", i === stepNumber);
   }
 
   window.scrollTo({ top: 0, behavior: "smooth" });
+
+  if (stepNumber === 2) {
+    buildCalendarGridLines();
+    renderBusyBlocksList();
+    const scroller = document.getElementById("gcal-scroll-container");
+    if (scroller && scroller.scrollTop === 0) {
+      scroller.scrollTop = 7 * CALENDAR_HOUR_PX;
+    }
+  }
 
   if (stepNumber === 3) {
     if (!appState.studySessions || appState.studySessions.length === 0) {
@@ -256,11 +257,7 @@ function renderCourseCardsDeck() {
   container.innerHTML = "";
 
   if (appState.courses.length === 0) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <p>No active courses found. Click "+ Add Course" to add a class.</p>
-      </div>
-    `;
+    container.innerHTML = `<div class="empty-state"><p>No active courses found. Click "+ Add Course" to add a class.</p></div>`;
     return;
   }
 
@@ -272,9 +269,7 @@ function renderCourseCardsDeck() {
     const topicsArr = course.focusTopics
       ? course.focusTopics.split(",").map(t => t.trim()).filter(Boolean)
       : [];
-    const topicsPillsHtml = topicsArr
-      .map(t => `<span class="topic-pill">${escapeHtml(t)}</span>`)
-      .join("");
+    const topicsPillsHtml = topicsArr.map(t => `<span class="topic-pill">${escapeHtml(t)}</span>`).join("");
 
     const titleSuffix = course.name
       ? ` — ${escapeHtml(course.name)} (${escapeHtml(course.term || "Fall 2026")})`
@@ -299,13 +294,11 @@ function renderCourseCardsDeck() {
             <span class="course-title-text">${titleSuffix}</span>
           </div>
         </div>
-
         <div class="course-card-top-right">
           ${gradeBadgeHtml}
           <button type="button" class="btn-icon-subtle btn-delete-course" title="Remove course from active term">🗑️</button>
         </div>
       </div>
-
       <div class="course-settings-grid">
         <div class="form-group">
           <label class="form-label">Focus Topics:</label>
@@ -323,10 +316,7 @@ function renderCourseCardsDeck() {
       saveStateToStorage();
     });
 
-    card.querySelector(".btn-delete-course")?.addEventListener("click", () => {
-      deleteCourse(course.id);
-    });
-
+    card.querySelector(".btn-delete-course")?.addEventListener("click", () => deleteCourse(course.id));
     container.appendChild(card);
   });
 }
@@ -354,9 +344,7 @@ function deleteCourse(courseId) {
   showToast("Course removed from active term.");
 }
 
-function hydrateStudyHabits() {
-  // Section removed in HTML
-}
+function hydrateStudyHabits() {}
 
 function saveHabitsFromForm() {
   appState.studyHabits.studySpeed = "balanced";
@@ -375,9 +363,7 @@ function setupPage1Events() {
     document.getElementById("course-modal")?.classList.remove("hidden");
   });
 
-  document.getElementById("btn-sync-extension")?.addEventListener("click", () => {
-    simulateLiveSyncFromExtension();
-  });
+  document.getElementById("btn-sync-extension")?.addEventListener("click", simulateLiveSyncFromExtension);
 
   document.getElementById("btn-import-canvas-json")?.addEventListener("click", () => {
     const emailInput = document.getElementById("json-vt-email");
@@ -390,7 +376,7 @@ function setupPage1Events() {
 // 6. PAGE 2: GOOGLE-CALENDAR STYLE 24-HOUR TIMELINE & DIRECT BUSY BLOCKS
 // ============================================================================
 
-const CALENDAR_HOUR_PX = 44; // 1시간당 높이 (px)
+const CALENDAR_HOUR_PX = 44;
 
 function parseTimeToMinutes(hhmm) {
   if (!hhmm) return null;
@@ -469,9 +455,7 @@ function updateAvailableHoursCount() {
 
   const freeHours = Math.max(0, (DAYS_OF_WEEK.length * 1440 - totalBusyMinutes) / 60);
   const label = document.getElementById("total-free-hours-label");
-  if (label) {
-    label.textContent = `${freeHours.toFixed(1)} hrs/wk`;
-  }
+  if (label) label.textContent = `${freeHours.toFixed(1)} hrs/wk`;
 }
 
 function buildCalendarGridLines() {
@@ -483,7 +467,6 @@ function buildCalendarGridLines() {
   timeAxis.style.height = `${totalHeight}px`;
   timeAxis.innerHTML = "";
 
-  // 시간 라벨을 칸 중앙이 아닌 '가로 선 위(top)'에 맞춤
   for (let h = 0; h <= 24; h++) {
     const lbl = document.createElement("div");
     lbl.className = "gcal-time-label";
@@ -496,7 +479,6 @@ function buildCalendarGridLines() {
 
   columns.forEach(col => {
     col.style.height = `${totalHeight}px`;
-    // 기존 블록만 빼고 눈금선 초기화
     col.querySelectorAll(".gcal-hour-line").forEach(el => el.remove());
     for (let h = 0; h <= 24; h++) {
       const line = document.createElement("div");
@@ -512,11 +494,7 @@ function renderCalendarEvents() {
   if (columns.length === 0) return;
 
   buildCalendarGridLines();
-
-  // 기존 이벤트/버퍼 블록 초기화
-  columns.forEach(col => {
-    col.querySelectorAll(".gcal-event, .gcal-buffer").forEach(el => el.remove());
-  });
+  columns.forEach(col => col.querySelectorAll(".gcal-event, .gcal-buffer").forEach(el => el.remove()));
 
   const pxPerMin = CALENDAR_HOUR_PX / 60;
 
@@ -536,10 +514,10 @@ function renderCalendarEvents() {
     ev.className = `gcal-event cat-${String(block.category || "class").toLowerCase()}`;
     ev.style.top = `${topPx}px`;
     ev.style.height = `${heightPx}px`;
-    ev.title = `${block.reason} (${block.start}\~${block.end}) — Click to delete`;
+    ev.title = `${block.reason} (${block.start} - ${block.end}) - Click to delete`;
     ev.innerHTML = `
       <span class="gcal-event-title">${escapeHtml(block.reason || block.category)}</span>
-      ${heightPx >= 28 ? `<span class="gcal-event-time">${escapeHtml(block.start)}\~${escapeHtml(block.end)}</span>` : ""}
+      ${heightPx >= 28 ? `<span class="gcal-event-time">${escapeHtml(block.start)} - ${escapeHtml(block.end)}</span>` : ""}
     `;
     ev.addEventListener("click", () => {
       appState.busyBlocks = (appState.busyBlocks || []).filter(b => b.id !== block.id);
@@ -549,7 +527,6 @@ function renderCalendarEvents() {
     });
     col.appendChild(ev);
 
-    // 버퍼 시간 꼬리 표시
     const bufferMin = Math.max(0, Math.min(60, Number(block.bufferMin) || 0));
     if (bufferMin > 0 && e < 1440) {
       const bufEnd = Math.min(1440, e + bufferMin);
@@ -589,7 +566,7 @@ function renderBusyBlocksList() {
         return `
           <div class="busy-block-item" data-id="${escapeHtml(b.id)}">
             <div>
-              <strong>${escapeHtml(shortDay)}</strong> ${escapeHtml(b.start)}\~${escapeHtml(b.end)}${escapeHtml(buf)}
+              <strong>${escapeHtml(shortDay)}</strong> ${escapeHtml(b.start)} - ${escapeHtml(b.end)}${escapeHtml(buf)}
               <span class="badge-current-grade">${escapeHtml(b.category || "Busy")}</span>
               <div class="session-meta-note">${escapeHtml(b.reason || "")}</div>
             </div>
@@ -617,7 +594,6 @@ function setupPage2Events() {
   const form = document.getElementById("busy-block-form");
   const errEl = document.getElementById("busy-form-error");
 
-  // 최초 로드 시 오전 7시 근처로 스크롤
   const scroller = document.getElementById("gcal-scroll-container");
   if (scroller) {
     setTimeout(() => {
@@ -644,7 +620,7 @@ function setupPage2Events() {
       return;
     }
     if (startMin === null || endMin === null || endMin <= startMin) {
-      if (errEl) errEl.textContent = "End time must be after start time (00:00\~24:00).";
+      if (errEl) errEl.textContent = "End time must be after start time (00:00-24:00).";
       return;
     }
     if (!reason) {
@@ -758,9 +734,7 @@ function generateMultiCourseSchedule() {
   let freeSlots = buildFreeMinutesSlots(sessionDuration);
   if (freeSlots.length === 0) {
     DAYS_OF_WEEK.forEach(day => {
-      [17 * 60, 18 * 60, 19 * 60].forEach(startMin => {
-        freeSlots.push({ day, startMin });
-      });
+      [17 * 60, 18 * 60, 19 * 60].forEach(startMin => slotsPush(freeSlots, day, startMin));
     });
   }
 
@@ -810,6 +784,10 @@ function generateMultiCourseSchedule() {
 
   appState.studySessions = sessions;
   saveStateToStorage();
+}
+
+function slotsPush(arr, day, startMin) {
+  arr.push({ day, startMin });
 }
 
 function calculateEndTime(startTime, durationMinutes) {
