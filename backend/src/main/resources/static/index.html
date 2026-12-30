@@ -126,79 +126,104 @@
     <!-- =============================================================== -->
     <main class="page-view" id="page-2" aria-labelledby="page-2-heading">
       <div class="section-header-box">
-        <h2 class="section-title" id="page-2-heading">Weekly Schedule & Free Study Time</h2>
+        <h2 class="section-title" id="page-2-heading">Weekly Schedule &amp; Free Study Time</h2>
         <p class="section-desc">
-          Upload your timetable screenshot or click the calendar cells below to mark your busy class/work commitments. Unmarked slots become your available study time.
+          Add busy blocks with exact start/end times (00:00–24:00) and a reason. Unmarked time stays available for study scheduling.
         </p>
       </div>
 
-      <!-- Option A: File Upload / Timetable Screenshot -->
-      <section class="upload-section card">
-        <div class="upload-dropzone" id="schedule-dropzone">
-          <div class="upload-icon">📷</div>
-          <div class="upload-text">
-            <strong>Upload Schedule or Screenshot</strong>
-            <p>Drag and drop your HokieSpa schedule screenshot or PDF timetable here</p>
-          </div>
-          <input type="file" id="schedule-file-input" accept="image/*,.pdf" class="file-input-hidden" />
-          <button type="button" class="btn btn-outline btn-sm" id="btn-browse-file">Browse Files</button>
-        </div>
-
-        <!-- Preview container for uploaded screenshot -->
-        <div class="upload-preview hidden" id="upload-preview-container">
-          <img id="upload-preview-img" src="" alt="Schedule Preview" />
-          <div class="upload-preview-meta">
-            <span id="upload-file-name" class="file-name">schedule.png</span>
-            <span class="badge badge-success">✓ OCR Classes Detected</span>
-            <button type="button" class="btn-text-danger" id="btn-remove-file">Remove</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Option B: Interactive Weekly Calendar Grid -->
-      <section class="calendar-tool-section card">
+      <section class="card">
         <div class="calendar-toolbar">
           <div class="calendar-legend">
-            <span class="legend-item"><span class="legend-box busy"></span> Busy / Class Block</span>
+            <span class="legend-item"><span class="legend-box busy"></span> Busy / Committed</span>
             <span class="legend-item"><span class="legend-box free"></span> Free For Study</span>
           </div>
 
-          <!-- Quick Preset Buttons -->
           <div class="preset-buttons">
             <button type="button" class="btn btn-xs btn-outline" id="btn-preset-weekday-busy">Weekdays 9-5 Busy</button>
             <button type="button" class="btn btn-xs btn-outline" id="btn-preset-evenings-free">Evenings Free</button>
-            <button type="button" class="btn btn-xs btn-secondary" id="btn-preset-clear">Clear Grid</button>
+            <button type="button" class="btn btn-xs btn-secondary" id="btn-preset-clear">Clear Blocks</button>
           </div>
         </div>
 
-        <!-- The Interactive Weekly Grid -->
-        <div class="grid-table-wrapper">
-          <table class="availability-grid" id="availability-table" aria-label="Weekly availability selector">
-            <thead>
-              <tr>
-                <th scope="col" class="time-col-header">Time</th>
-                <th scope="col">Mon</th>
-                <th scope="col">Tue</th>
-                <th scope="col">Wed</th>
-                <th scope="col">Thu</th>
-                <th scope="col">Fri</th>
-                <th scope="col">Sat</th>
-                <th scope="col">Sun</th>
-              </tr>
-            </thead>
-            <tbody id="availability-tbody">
-              <!-- Dynamically populated rows via JavaScript -->
-            </tbody>
-          </table>
+        <form id="busy-block-form" class="busy-block-form">
+          <div class="form-group">
+            <label class="form-label">Days (multi-select):</label>
+            <div class="checkbox-row" id="busy-days-group">
+              <label><input type="checkbox" value="Mon" checked /> Mon</label>
+              <label><input type="checkbox" value="Tue" /> Tue</label>
+              <label><input type="checkbox" value="Wed" checked /> Wed</label>
+              <label><input type="checkbox" value="Thu" /> Thu</label>
+              <label><input type="checkbox" value="Fri" checked /> Fri</label>
+              <label><input type="checkbox" value="Sat" /> Sat</label>
+              <label><input type="checkbox" value="Sun" /> Sun</label>
+            </div>
+          </div>
+
+          <div class="grid-4-col">
+            <div class="form-group">
+              <label for="busy-start-time" class="form-label">Start Time (HH:MM):</label>
+              <input type="time" id="busy-start-time" class="form-control" value="09:05" required />
+            </div>
+
+            <div class="form-group">
+              <label for="busy-end-time" class="form-label">End Time (24:00 = midnight):</label>
+              <input type="text" id="busy-end-time" class="form-control" value="10:20" pattern="^([01]\d|2[0-3]):[0-5]\d$|^24:00$" placeholder="e.g. 14:30 or 24:00" required />
+            </div>
+
+            <div class="form-group">
+              <label for="busy-category" class="form-label">Category:</label>
+              <select id="busy-category" class="form-control">
+                <option value="Class">Class</option>
+                <option value="Lab">Lab</option>
+                <option value="Work">Work</option>
+                <option value="Gym">Gym</option>
+                <option value="Commute">Commute</option>
+                <option value="Personal">Personal</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="busy-buffer-min" class="form-label">Buffer After (min):</label>
+              <input type="number" id="busy-buffer-min" class="form-control" min="0" max="60" step="5" value="10" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="busy-reason" class="form-label">Reason / Details:</label>
+            <input type="text" id="busy-reason" class="form-control" placeholder="e.g. CS 2114 Lecture, bus commute, dining hall shift" required />
+          </div>
+
+          <div class="form-actions-inline">
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-add-busy-block">+ Add Busy Block</button>
+            <span class="btn-text-danger" id="busy-form-error" role="alert"></span>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="section-header-row">
+          <h3 class="section-title">Configured Busy Blocks (24-Hour Basis)</h3>
+          <select id="busy-filter-day" class="form-control form-control-sm" style="width:auto;">
+            <option value="ALL">All Days</option>
+            <option value="Mon">Mon</option>
+            <option value="Tue">Tue</option>
+            <option value="Wed">Wed</option>
+            <option value="Thu">Thu</option>
+            <option value="Fri">Fri</option>
+            <option value="Sat">Sat</option>
+            <option value="Sun">Sun</option>
+          </select>
         </div>
 
+        <div id="busy-blocks-list" class="busy-blocks-list"></div>
+
         <div class="availability-summary">
-          <p>Available Free Study Time: <strong id="total-free-hours-label" class="text-maroon">28 hrs/week</strong></p>
-          <small class="text-muted">Click or drag across any cell to toggle between Busy and Free.</small>
+          <p>Available Free Study Time: <strong id="total-free-hours-label" class="text-maroon">168.0 hrs/week</strong></p>
+          <small class="text-muted">Overlapping blocks and buffers are merged by exact minute.</small>
         </div>
       </section>
 
-      <!-- Navigation Bar for Step 2 -->
       <div class="step-actions">
         <button type="button" class="btn btn-secondary" id="btn-back-to-1">&larr; Back to Goals</button>
         <button type="button" class="btn btn-primary" id="btn-next-to-3">Generate Multi-Course Schedule &rarr;</button>
